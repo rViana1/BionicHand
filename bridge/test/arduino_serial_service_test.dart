@@ -13,4 +13,16 @@ void main() {
       throwsStateError,
     );
   });
+
+  test('filters out non-USB ports when looking for an Arduino', () {
+    expect(
+      ArduinoSerialService.filterArduinoPorts([
+        '/dev/cu.wlan-debug',
+        '/dev/cu.Bluetooth-Incoming-Port',
+        '/dev/cu.usbmodem214301',
+        '/dev/cu.usbserial-110',
+      ]),
+      ['/dev/cu.usbmodem214301', '/dev/cu.usbserial-110'],
+    );
+  });
 }

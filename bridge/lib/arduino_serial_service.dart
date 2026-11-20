@@ -9,7 +9,18 @@ class ArduinoSerialService {
   SerialPort? _port;
   String? _portName;
 
-  List<String> get availablePorts => SerialPort.getAvailablePorts();
+  List<String> get availableArduinoPorts =>
+      filterArduinoPorts(SerialPort.getAvailablePorts());
+
+  static List<String> filterArduinoPorts(List<String> ports) => ports
+      .where(
+        (port) =>
+            port.startsWith('/dev/cu.usbmodem') ||
+            port.startsWith('/dev/cu.usbserial') ||
+            port.startsWith('/dev/cu.wchusbserial') ||
+            port.startsWith('/dev/cu.SLAB_USBtoUART'),
+      )
+      .toList();
 
   bool get isConnected => _port?.isOpen() ?? false;
 

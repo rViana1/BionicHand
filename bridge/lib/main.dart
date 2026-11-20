@@ -59,11 +59,13 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
 
   void _findArduinoPort() {
     try {
-      final ports = _arduino.availablePorts;
+      final ports = _arduino.availableArduinoPorts;
       setState(() {
         _ports = ports;
         _selectedPort = ports.isEmpty ? null : ports.first;
-        _arduinoError = ports.isEmpty ? 'No serial ports found.' : null;
+        _arduinoError = ports.isEmpty
+            ? 'No Arduino USB port found. Check the cable and power.'
+            : null;
       });
     } catch (error) {
       setState(() => _arduinoError = 'Could not list serial ports: $error');
