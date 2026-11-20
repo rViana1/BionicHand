@@ -1,0 +1,60 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:libserialport_plus/libserialport_plus.dart';
+
+import 'servo_command.dart';
+
+class ArduinoSerialService {
+  SerialPort? _port;
+  String? _portName;
+
+  List<String> get availablePorts => SerialPort.getAvailablePorts();
+
+  bool get isConnected => _port?.isOpen() ?? false;
+
+  String? get connectedPort => isConnected ? _portName : null;
+
+  void connect(String portName) {
+    disconnect();
+    final port = SerialPort(portName);
+
+    try {
+      port.open();
+      port.setConfig(const SerialPortConfig(baudRate: 9600));
+      _port = port;
+      _portName = portName;
+    } catch (_) {
+      if (port.isOpen()) {
+        port.close();
+      }
+      port.dispose();
+      rethrow;
+    }
+  }
+
+  void send(ServoCommand command) {
+    final port = _port;
+    if (port == null || !port.isOpen()) {
+      throw StateError('Connect an Arduino port before sending commands.');
+    }
+
+    final bytes = Uint8List.fromList(utf8.encode(command.encode()));
+    if (port.write(bytes, timeout: 1000) != bytes.length) {
+      throw StateError('The complete servo command was not sent.');
+    }
+  }
+
+  void disconnect() {
+    final port = _port;
+    _port = null;
+    _portName = null;
+    if (port == null) {
+      return;
+    }
+    if (port.isOpen()) {
+      port.close();
+    }
+    port.dispose();
+  }
+}

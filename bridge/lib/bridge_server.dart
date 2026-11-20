@@ -6,7 +6,10 @@ class BridgeServer {
 
   int get port => _server!.port;
 
-  Future<void> start({required InternetAddress address, required int port}) async {
+  Future<void> start({
+    required InternetAddress address,
+    required int port,
+  }) async {
     _server = await HttpServer.bind(address, port);
     _server!.transform(WebSocketTransformer()).listen(_handleSocket);
   }

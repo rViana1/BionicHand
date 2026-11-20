@@ -15,14 +15,18 @@ void main() {
 
     expect(find.text('Bionic Hand Bridge'), findsOneWidget);
     expect(find.text('Start bridge server'), findsOneWidget);
+    expect(find.text('Arduino USB'), findsOneWidget);
+    expect(find.text('Find Arduino port'), findsOneWidget);
   });
 
-  testWidgets('shows the listening port after starting the server', (tester) async {
-    await tester.pumpWidget(const BridgeApp());
+  testWidgets('shows the listening port after starting the server', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const BridgeApp(port: 0));
 
     await tester.tap(find.text('Start bridge server'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Listening on port 4040'), findsOneWidget);
+    expect(find.textContaining('Listening on port '), findsOneWidget);
   });
 }
