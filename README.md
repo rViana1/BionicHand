@@ -16,10 +16,10 @@ O projeto consiste numa mão biónica controlada por sinal muscular EMG, com cin
 ## Arquitetura
 
 ```text
-iPhone app → computador-ponte → Arduino → sensor EMG e servomotores
+iPhone app → Wi-Fi local → computador-ponte → USB → Arduino → sensor EMG e servomotores
 ```
 
-O computador-ponte estabelece a comunicação entre a aplicação móvel e o hardware, validando comandos e devolvendo o estado do sistema.
+O iPhone e o computador-ponte comunicam através da mesma rede Wi-Fi local. O computador-ponte estabelece a comunicação USB com o Arduino, valida comandos e devolve o estado do sistema.
 
 ## Estado do projeto
 
