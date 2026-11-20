@@ -11,20 +11,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('asks for the local bridge address', (tester) async {
+    await tester.pumpWidget(const MobileApp());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('Bionic Hand Control'), findsOneWidget);
+    expect(find.text('Mac address'), findsOneWidget);
+    expect(find.text('Test connection'), findsOneWidget);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+  testWidgets('enables the test button after an address is entered', (tester) async {
+    await tester.pumpWidget(const MobileApp());
+
+    await tester.enterText(find.byType(TextField), '172.20.10.2');
     await tester.pump();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    final button = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+    expect(button.onPressed, isNotNull);
   });
 }
