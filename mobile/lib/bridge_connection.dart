@@ -11,11 +11,15 @@ class BridgeConnection {
     required this.host,
     required this.port,
     Duration? heartbeatInterval,
-  }) : _heartbeatInterval = heartbeatInterval ?? const Duration(seconds: 1);
+    Duration? acknowledgementTimeout,
+  }) : _heartbeatInterval = heartbeatInterval ?? const Duration(seconds: 1),
+       _acknowledgementTimeout =
+           acknowledgementTimeout ?? const Duration(seconds: 3);
 
   final String host;
   final int port;
   final Duration _heartbeatInterval;
+  final Duration _acknowledgementTimeout;
   final ValueNotifier<BridgeConnectionState> state = ValueNotifier(
     BridgeConnectionState.disconnected,
   );
@@ -23,13 +27,16 @@ class BridgeConnection {
   WebSocket? _socket;
   StreamSubscription<dynamic>? _messages;
   Timer? _heartbeat;
+  Timer? _acknowledgementTimer;
+  var _isDisposed = false;
 
   Future<void> connect() async {
     await close();
-    state.value = BridgeConnectionState.connecting;
+    _setState(BridgeConnectionState.connecting);
     try {
       final uri = Uri(scheme: 'ws', host: host, port: port);
-      final socket = await WebSocket.connect(uri.toString());
+      final socket = await WebSocket.connect(uri.toString())
+          .timeout(_acknowledgementTimeout);
       _socket = socket;
       _messages = socket.listen(
         _handleMessage,
@@ -37,6 +44,7 @@ class BridgeConnection {
         onError: (error, stackTrace) => _markDisconnected(),
       );
       socket.add(jsonEncode({'type': 'hello', 'deviceName': 'iPhone'}));
+      _acknowledgementTimer = Timer(_acknowledgementTimeout, _markDisconnected);
     } on SocketException {
       _markDisconnected();
     } on TimeoutException {
@@ -49,7 +57,9 @@ class BridgeConnection {
     try {
       final data = jsonDecode(message);
       if (data is Map<String, dynamic> && data['type'] == 'hello_ack') {
-        state.value = BridgeConnectionState.connected;
+        _acknowledgementTimer?.cancel();
+        _acknowledgementTimer = null;
+        _setState(BridgeConnectionState.connected);
         _heartbeat?.cancel();
         _heartbeat = Timer.periodic(_heartbeatInterval, (_) {
           _socket?.add(jsonEncode({'type': 'ping'}));
@@ -63,23 +73,42 @@ class BridgeConnection {
   void _markDisconnected() {
     _heartbeat?.cancel();
     _heartbeat = null;
+    _acknowledgementTimer?.cancel();
+    _acknowledgementTimer = null;
+    final socket = _socket;
     _socket = null;
-    state.value = BridgeConnectionState.disconnected;
+    if (socket != null) unawaited(socket.close());
+    _setState(BridgeConnectionState.disconnected);
+  }
+
+  void _setState(BridgeConnectionState nextState) {
+    if (!_isDisposed) state.value = nextState;
   }
 
   Future<void> close() async {
+    if (_isDisposed) return;
     _heartbeat?.cancel();
     _heartbeat = null;
+    _acknowledgementTimer?.cancel();
+    _acknowledgementTimer = null;
     await _messages?.cancel();
     _messages = null;
     final socket = _socket;
     _socket = null;
     await socket?.close();
-    state.value = BridgeConnectionState.disconnected;
+    _setState(BridgeConnectionState.disconnected);
   }
 
   void dispose() {
-    unawaited(close());
+    _isDisposed = true;
+    _heartbeat?.cancel();
+    _acknowledgementTimer?.cancel();
+    final messages = _messages;
+    final socket = _socket;
+    _messages = null;
+    _socket = null;
+    if (messages != null) unawaited(messages.cancel());
+    if (socket != null) unawaited(socket.close());
     state.dispose();
   }
 }

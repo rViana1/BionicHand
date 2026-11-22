@@ -50,4 +50,23 @@ void main() {
 
     expect(find.textContaining('Ligado · 127.0.0.1'), findsOneWidget);
   });
+
+  testWidgets('shows the Mac network address after the bridge starts', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      BridgeApp(port: 0, networkAddresses: const ['192.168.1.20']),
+    );
+
+    await tester.tap(find.text('Iniciar ponte'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
+    await tester.pump();
+    await tester.scrollUntilVisible(find.text('Endereço do Mac'), 200);
+
+    expect(find.text('Endereço do Mac'), findsOneWidget);
+    expect(find.text('192.168.1.20'), findsOneWidget);
+  });
 }

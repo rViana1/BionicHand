@@ -6,8 +6,23 @@ import 'package:flutter/material.dart';
 import 'arduino_serial_service.dart';
 import 'bridge_server.dart';
 
+typedef NetworkAddressLoader = Future<List<String>> Function();
+
 void main() {
   runApp(const BridgeApp());
+}
+
+Future<List<String>> _loadNetworkAddresses() async {
+  final interfaces = await NetworkInterface.list(
+    type: InternetAddressType.IPv4,
+    includeLoopback: false,
+    includeLinkLocal: false,
+  );
+  final addresses = <String>{
+    for (final interface in interfaces)
+      for (final address in interface.addresses) address.address,
+  };
+  return addresses.toList()..sort();
 }
 
 class BridgeApp extends StatelessWidget {
@@ -16,11 +31,15 @@ class BridgeApp extends StatelessWidget {
     this.port = 4040,
     this.server,
     this.clientStatuses,
+    this.networkAddressLoader,
+    this.networkAddresses,
   });
 
   final int port;
   final BridgeServer? server;
   final Stream<BridgeClientStatus>? clientStatuses;
+  final NetworkAddressLoader? networkAddressLoader;
+  final List<String>? networkAddresses;
 
   @override
   Widget build(BuildContext context) {
@@ -44,6 +63,8 @@ class BridgeApp extends StatelessWidget {
         port: port,
         server: server,
         clientStatuses: clientStatuses,
+        networkAddressLoader: networkAddressLoader,
+        networkAddresses: networkAddresses,
       ),
     );
   }
@@ -55,11 +76,15 @@ class BridgeHomePage extends StatefulWidget {
     required this.port,
     this.server,
     this.clientStatuses,
+    this.networkAddressLoader,
+    this.networkAddresses,
   });
 
   final int port;
   final BridgeServer? server;
   final Stream<BridgeClientStatus>? clientStatuses;
+  final NetworkAddressLoader? networkAddressLoader;
+  final List<String>? networkAddresses;
 
   @override
   State<BridgeHomePage> createState() => _BridgeHomePageState();
@@ -79,11 +104,13 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
   String? _arduinoError;
   BridgeClientStatus? _iPhoneStatus;
   StreamSubscription<BridgeClientStatus>? _clientStatusSubscription;
+  List<String> _networkAddresses = const [];
 
   @override
   void initState() {
     super.initState();
     _server = widget.server ?? BridgeServer();
+    _networkAddresses = widget.networkAddresses ?? const [];
     _clientStatusSubscription =
         (widget.clientStatuses ?? _server.clientStatuses).listen(
           _onClientStatus,
@@ -120,6 +147,7 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
         _isRunning = true;
         _events.insert(0, _BridgeEvent('agora', 'Ponte local iniciada', 'OK'));
       });
+      unawaited(_refreshNetworkAddresses());
     } on SocketException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -131,6 +159,13 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
         _arduinoError = error.message;
       });
     }
+  }
+
+  Future<void> _refreshNetworkAddresses() async {
+    if (widget.networkAddresses != null) return;
+    final addresses =
+        await (widget.networkAddressLoader?.call() ?? _loadNetworkAddresses());
+    if (mounted) setState(() => _networkAddresses = addresses);
   }
 
   void _findArduinoPort() {
@@ -322,6 +357,7 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
                               isArduinoConnected: _arduino.isConnected,
                               connectedPort: _arduino.connectedPort,
                               error: _arduinoError,
+                              networkAddresses: _networkAddresses,
                               onFind: _findArduinoPort,
                               onSelected: (port) =>
                                   setState(() => _selectedPort = port),
@@ -683,6 +719,7 @@ class _ConnectionCard extends StatelessWidget {
     required this.isArduinoConnected,
     required this.connectedPort,
     required this.error,
+    required this.networkAddresses,
     required this.onFind,
     required this.onSelected,
     required this.onConnect,
@@ -693,6 +730,7 @@ class _ConnectionCard extends StatelessWidget {
   final bool isArduinoConnected;
   final String? connectedPort;
   final String? error;
+  final List<String> networkAddresses;
   final VoidCallback onFind;
   final ValueChanged<String?> onSelected;
   final VoidCallback onConnect;
@@ -713,6 +751,23 @@ class _ConnectionCard extends StatelessWidget {
             'Arduino Uno · 9600 baud',
             style: Theme.of(context).textTheme.bodySmall,
           ),
+          if (networkAddresses.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              'Endereço do Mac',
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            for (final address in networkAddresses)
+              SelectableText(
+                address,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+          ],
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: onFind,

@@ -35,4 +35,29 @@ void main() {
     expect(received.first, {'type': 'hello', 'deviceName': 'iPhone'});
     expect(received.any((message) => message['type'] == 'ping'), isTrue);
   });
+
+  test(
+    'returns to disconnected when the bridge does not acknowledge hello',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.transform(WebSocketTransformer()).listen((socket) {
+        socket.listen((_) {});
+      });
+
+      final connection = BridgeConnection(
+        host: '127.0.0.1',
+        port: server.port,
+        acknowledgementTimeout: const Duration(milliseconds: 40),
+      );
+      addTearDown(() async {
+        await connection.close();
+        await server.close(force: true);
+      });
+
+      await connection.connect();
+      await Future<void>.delayed(const Duration(milliseconds: 70));
+
+      expect(connection.state.value, BridgeConnectionState.disconnected);
+    },
+  );
 }
