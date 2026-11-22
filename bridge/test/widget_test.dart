@@ -14,8 +14,11 @@ void main() {
     expect(find.text('iPhone'), findsOneWidget);
     expect(find.text('Computador'), findsOneWidget);
     expect(find.text('Arduino Uno'), findsOneWidget);
+    expect(find.text('Rede local'), findsOneWidget);
+    expect(find.text('USB · 9600 baud'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Eventos em tempo real'), 200);
     expect(find.text('Eventos em tempo real'), findsOneWidget);
+    expect(find.text('HORA'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('PARAGEM DE EMERGÊNCIA'), 200);
     expect(find.text('PARAGEM DE EMERGÊNCIA'), findsOneWidget);
   });

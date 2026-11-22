@@ -357,47 +357,21 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
                                           ),
                                     ),
                                     const SizedBox(height: 16),
-                                    Wrap(
-                                      spacing: 12,
-                                      runSpacing: 12,
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      children: [
-                                        _RouteNode(
-                                          icon: Icons.phone_iphone_rounded,
-                                          title: 'iPhone',
-                                          detail: isIPhoneConnected
-                                              ? 'Ligado · ${_iPhoneStatus!.address}'
-                                              : _isRunning
-                                              ? 'A aguardar ligação'
-                                              : 'Ponte indisponível',
-                                          active: isIPhoneConnected,
-                                        ),
-                                        Icon(
-                                          Icons.arrow_forward_rounded,
-                                          color: colors.primary,
-                                        ),
-                                        _RouteNode(
-                                          icon: Icons.desktop_mac_outlined,
-                                          title: 'Computador',
-                                          detail: _isRunning
-                                              ? 'Ponte ativa'
-                                              : 'Preparado',
-                                          active: _isRunning,
-                                        ),
-                                        Icon(
-                                          Icons.arrow_forward_rounded,
-                                          color: colors.primary,
-                                        ),
-                                        _RouteNode(
-                                          icon: Icons.memory_rounded,
-                                          title: 'Arduino Uno',
-                                          detail: _arduino.isConnected
-                                              ? 'USB ligado'
-                                              : 'Não ligado',
-                                          active: _arduino.isConnected,
-                                        ),
-                                      ],
+                                    _CommandRoute(
+                                      iPhoneDetail: isIPhoneConnected
+                                          ? 'Ligado · ${_iPhoneStatus!.address}'
+                                          : _isRunning
+                                          ? 'A aguardar ligação'
+                                          : 'Ponte indisponível',
+                                      iPhoneActive: isIPhoneConnected,
+                                      bridgeDetail: _isRunning
+                                          ? 'Ponte ativa'
+                                          : 'Preparado',
+                                      bridgeActive: _isRunning,
+                                      arduinoDetail: _arduino.isConnected
+                                          ? 'USB ligado'
+                                          : 'Não ligado',
+                                      arduinoActive: _arduino.isConnected,
                                     ),
                                   ],
                                 ),
@@ -808,31 +782,141 @@ class _RouteNode extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Container(
-      width: 155,
-      padding: const EdgeInsets.all(14),
+      width: 210,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       decoration: BoxDecoration(
         color: active
             ? colors.primaryContainer
             : colors.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(icon, color: active ? colors.primary : colors.outline),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.labelLarge
-                      ?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 2),
-                Text(detail, style: Theme.of(context).textTheme.labelSmall),
-              ],
-            ),
+          Icon(icon, size: 34, color: active ? colors.primary : colors.outline),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            detail,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CommandRoute extends StatelessWidget {
+  const _CommandRoute({
+    required this.iPhoneDetail,
+    required this.iPhoneActive,
+    required this.bridgeDetail,
+    required this.bridgeActive,
+    required this.arduinoDetail,
+    required this.arduinoActive,
+  });
+
+  final String iPhoneDetail;
+  final bool iPhoneActive;
+  final String bridgeDetail;
+  final bool bridgeActive;
+  final String arduinoDetail;
+  final bool arduinoActive;
+
+  @override
+  Widget build(BuildContext context) {
+    final nodes = [
+      _RouteNode(
+        icon: Icons.phone_iphone_rounded,
+        title: 'iPhone',
+        detail: iPhoneDetail,
+        active: iPhoneActive,
+      ),
+      _RouteNode(
+        icon: Icons.desktop_mac_outlined,
+        title: 'Computador',
+        detail: bridgeDetail,
+        active: bridgeActive,
+      ),
+      _RouteNode(
+        icon: Icons.memory_rounded,
+        title: 'Arduino Uno',
+        detail: arduinoDetail,
+        active: arduinoActive,
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 860) {
+          return Column(
+            children: [
+              nodes[0],
+              _RouteConnector(label: 'Rede local', vertical: true),
+              nodes[1],
+              _RouteConnector(label: 'USB · 9600 baud', vertical: true),
+              nodes[2],
+            ],
+          );
+        }
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            nodes[0],
+            const Expanded(child: _RouteConnector(label: 'Rede local')),
+            nodes[1],
+            const Expanded(child: _RouteConnector(label: 'USB · 9600 baud')),
+            nodes[2],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _RouteConnector extends StatelessWidget {
+  const _RouteConnector({required this.label, this.vertical = false});
+
+  final String label;
+  final bool vertical;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.primary;
+    if (vertical) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Column(
+          children: [
+            Text(label, style: Theme.of(context).textTheme.labelSmall),
+            const SizedBox(height: 4),
+            Icon(Icons.arrow_downward_rounded, color: color),
+          ],
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label, style: Theme.of(context).textTheme.labelSmall),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(child: Container(height: 1, color: color)),
+              Icon(Icons.arrow_forward_rounded, color: color),
+            ],
           ),
         ],
       ),
@@ -890,15 +974,28 @@ class _EventsCard extends StatelessWidget {
                 ?.copyWith(fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
+          const Row(
+            children: [
+              SizedBox(width: 78, child: Text('HORA')),
+              Expanded(child: Text('EVENTO')),
+              SizedBox(
+                width: 54,
+                child: Text('ESTADO', textAlign: TextAlign.right),
+              ),
+            ],
+          ),
+          const Divider(height: 18),
           for (final event in events.take(4))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(
                 children: [
                   SizedBox(
-                    width: 48,
+                    width: 78,
                     child: Text(
                       event.time,
+                      maxLines: 1,
+                      overflow: TextOverflow.clip,
                       style: Theme.of(context).textTheme.labelSmall,
                     ),
                   ),
@@ -910,6 +1007,7 @@ class _EventsCard extends StatelessWidget {
                   ),
                   Text(
                     event.status,
+                    textAlign: TextAlign.right,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: event.status == 'Erro'
                           ? Theme.of(context).colorScheme.error
@@ -1080,7 +1178,9 @@ class _SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       elevation: 0,
-      color: Theme.of(context).colorScheme.surfaceContainerLowest,
+      color: Theme.of(context).brightness == Brightness.dark
+          ? Theme.of(context).colorScheme.surfaceContainerHigh
+          : Theme.of(context).colorScheme.surfaceContainerLowest,
       child: Padding(padding: const EdgeInsets.all(18), child: child),
     );
   }
