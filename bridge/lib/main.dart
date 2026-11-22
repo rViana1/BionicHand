@@ -231,6 +231,7 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
 
   void _findArduinoPort() {
     try {
+      _arduino.refreshConnection();
       final ports = _arduino.availableArduinoPorts;
       setState(() {
         _ports = ports;
@@ -1001,9 +1002,9 @@ class _ConnectionCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             FilledButton(
-              onPressed: isArduinoConnected ? null : onConnect,
+              onPressed: onConnect,
               child: Text(
-                isArduinoConnected ? 'Arduino ligado' : 'Ligar Arduino',
+                isArduinoConnected ? 'Reconectar Arduino' : 'Ligar Arduino',
               ),
             ),
           ],

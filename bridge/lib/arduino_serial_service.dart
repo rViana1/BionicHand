@@ -26,6 +26,14 @@ class ArduinoSerialService {
 
   String? get connectedPort => isConnected ? _portName : null;
 
+  bool refreshConnection() {
+    final portName = _portName;
+    if (portName != null && !availableArduinoPorts.contains(portName)) {
+      disconnect();
+    }
+    return isConnected;
+  }
+
   void connect(String portName) {
     disconnect();
     final port = SerialPort(portName);
