@@ -17,9 +17,22 @@ class BridgeApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const seed = Color(0xFF087F8C);
     return MaterialApp(
       title: 'Bionic Hand Bridge',
-      theme: ThemeData(colorSchemeSeed: const Color(0xFF08798A)),
+      themeMode: ThemeMode.system,
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: seed),
+        scaffoldBackgroundColor: const Color(0xFFF4F7F7),
+        useMaterial3: true,
+      ),
+      darkTheme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: seed,
+          brightness: Brightness.dark,
+        ),
+        useMaterial3: true,
+      ),
       home: BridgeHomePage(port: port),
     );
   }
@@ -37,6 +50,10 @@ class BridgeHomePage extends StatefulWidget {
 class _BridgeHomePageState extends State<BridgeHomePage> {
   final BridgeServer _server = BridgeServer();
   final ArduinoSerialService _arduino = ArduinoSerialService();
+  final List<_BridgeEvent> _events = [
+    const _BridgeEvent('—', 'Ponte preparada para iniciar', 'A aguardar'),
+    const _BridgeEvent('—', 'Arduino não ligado', 'A aguardar'),
+  ];
   var _isStarting = false;
   var _isRunning = false;
   List<String> _ports = const [];
@@ -45,16 +62,25 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
 
   Future<void> _startServer() async {
     setState(() => _isStarting = true);
-
-    await _server.start(address: InternetAddress.anyIPv4, port: widget.port);
-
-    if (!mounted) {
-      return;
+    try {
+      await _server.start(address: InternetAddress.anyIPv4, port: widget.port);
+      if (!mounted) return;
+      setState(() {
+        _isStarting = false;
+        _isRunning = true;
+        _events.insert(0, _BridgeEvent('agora', 'Ponte local iniciada', 'OK'));
+      });
+    } on SocketException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isStarting = false;
+        _events.insert(
+          0,
+          _BridgeEvent('agora', 'Não foi possível iniciar a ponte', 'Erro'),
+        );
+        _arduinoError = error.message;
+      });
     }
-    setState(() {
-      _isStarting = false;
-      _isRunning = true;
-    });
   }
 
   void _findArduinoPort() {
@@ -64,24 +90,50 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
         _ports = ports;
         _selectedPort = ports.isEmpty ? null : ports.first;
         _arduinoError = ports.isEmpty
-            ? 'No Arduino USB port found. Check the cable and power.'
+            ? 'Nenhuma porta USB de Arduino encontrada.'
             : null;
+        _events.insert(
+          0,
+          _BridgeEvent(
+            'agora',
+            ports.isEmpty
+                ? 'Pesquisa USB sem resultados'
+                : 'Porta Arduino detetada',
+            ports.isEmpty ? 'Atenção' : 'OK',
+          ),
+        );
       });
     } catch (error) {
-      setState(() => _arduinoError = 'Could not list serial ports: $error');
+      setState(() {
+        _arduinoError = 'Não foi possível listar as portas: $error';
+        _events.insert(
+          0,
+          _BridgeEvent('agora', 'Erro ao procurar Arduino', 'Erro'),
+        );
+      });
     }
   }
 
   void _connectArduino() {
     final port = _selectedPort;
-    if (port == null) {
-      return;
-    }
+    if (port == null) return;
     try {
       _arduino.connect(port);
-      setState(() => _arduinoError = null);
+      setState(() {
+        _arduinoError = null;
+        _events.insert(
+          0,
+          _BridgeEvent('agora', 'Arduino ligado por USB', 'OK'),
+        );
+      });
     } catch (error) {
-      setState(() => _arduinoError = 'Could not connect to Arduino: $error');
+      setState(() {
+        _arduinoError = 'Não foi possível ligar ao Arduino: $error';
+        _events.insert(
+          0,
+          _BridgeEvent('agora', 'Ligação ao Arduino falhou', 'Erro'),
+        );
+      });
     }
   }
 
@@ -94,106 +146,627 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Bionic Hand Bridge')),
-      body: Center(
-        child: SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Card(
-              margin: EdgeInsets.all(24),
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Local connection proof',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    SizedBox(height: 12),
-                    Text(
-                      'This Mac will receive a connection test from the iPhone before hardware control is enabled.',
-                    ),
-                    SizedBox(height: 24),
-                    ElevatedButton(
-                      onPressed: _isRunning || _isStarting
-                          ? null
-                          : _startServer,
-                      child: Text(
-                        _isStarting ? 'Starting server' : 'Start bridge server',
-                      ),
-                    ),
-                    if (_isRunning) ...[
-                      SizedBox(height: 12),
-                      Text('Listening on port ${_server.port}'),
-                    ],
-                    SizedBox(height: 32),
-                    Text(
-                      'Arduino USB',
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    SizedBox(height: 12),
-                    Text(
-                      'Select the Arduino Uno serial port. It will use 9600 baud.',
-                    ),
-                    SizedBox(height: 16),
-                    OutlinedButton(
-                      onPressed: _findArduinoPort,
-                      child: Text('Find Arduino port'),
-                    ),
-                    if (_ports.isNotEmpty) ...[
-                      SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        initialValue: _selectedPort,
-                        decoration: InputDecoration(labelText: 'Serial port'),
-                        items: _ports
-                            .map(
-                              (port) => DropdownMenuItem(
-                                value: port,
-                                child: Text(port),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (port) =>
-                            setState(() => _selectedPort = port),
-                      ),
-                      SizedBox(height: 12),
-                      ElevatedButton(
-                        onPressed: _arduino.isConnected
-                            ? null
-                            : _connectArduino,
-                        child: Text(
-                          _arduino.isConnected
-                              ? 'Arduino connected'
-                              : 'Connect Arduino',
+      body: Row(
+        children: [
+          _Sidebar(
+            isRunning: _isRunning,
+            isStarting: _isStarting,
+            onStart: _startServer,
+          ),
+          Expanded(
+            child: SafeArea(
+              child: Column(
+                children: [
+                  _Header(
+                    isRunning: _isRunning,
+                    port: _isRunning ? _server.port : null,
+                  ),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.all(28),
+                      children: [
+                        Text(
+                          'Centro de ligação',
+                          style: Theme.of(context).textTheme.headlineMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
                         ),
-                      ),
-                    ],
-                    if (_arduino.isConnected) ...[
-                      SizedBox(height: 12),
-                      Text(
-                        'Connected to ${_arduino.connectedPort} at 9600 baud',
-                      ),
-                    ],
-                    if (_arduinoError != null) ...[
-                      SizedBox(height: 12),
-                      Text(_arduinoError!),
-                    ],
-                  ],
-                ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'A ponte entre o iPhone, o computador e a mão biónica.',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 24),
+                        _SectionCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Percurso dos comandos',
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 16),
+                              Wrap(
+                                spacing: 12,
+                                runSpacing: 12,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  _RouteNode(
+                                    icon: Icons.phone_iphone_rounded,
+                                    title: 'iPhone',
+                                    detail: _isRunning
+                                        ? 'A aguardar ligação'
+                                        : 'Ponte indisponível',
+                                    active: _isRunning,
+                                  ),
+                                  Icon(
+                                    Icons.arrow_forward_rounded,
+                                    color: colors.primary,
+                                  ),
+                                  _RouteNode(
+                                    icon: Icons.desktop_mac_outlined,
+                                    title: 'Computador',
+                                    detail: _isRunning
+                                        ? 'Ponte ativa'
+                                        : 'Preparado',
+                                    active: _isRunning,
+                                  ),
+                                  Icon(
+                                    Icons.arrow_forward_rounded,
+                                    color: colors.primary,
+                                  ),
+                                  _RouteNode(
+                                    icon: Icons.memory_rounded,
+                                    title: 'Arduino Uno',
+                                    detail: _arduino.isConnected
+                                        ? 'USB ligado'
+                                        : 'Não ligado',
+                                    active: _arduino.isConnected,
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 12,
+                          children: [
+                            _MetricCard(
+                              label: 'Latência da ponte',
+                              value: _isRunning ? '— ms' : 'A aguardar',
+                              accent: colors.primary,
+                            ),
+                            _MetricCard(
+                              label: 'Comandos recebidos',
+                              value: '0',
+                              accent: colors.primary,
+                            ),
+                            _MetricCard(
+                              label: 'Servos disponíveis',
+                              value: _arduino.isConnected ? '5 / 5' : '— / 5',
+                              accent: colors.primary,
+                            ),
+                            _MetricCard(
+                              label: 'Sinal EMG',
+                              value: 'A aguardar',
+                              accent: colors.primary,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final wide = constraints.maxWidth >= 880;
+                            final events = _EventsCard(events: _events);
+                            final connection = _ConnectionCard(
+                              ports: _ports,
+                              selectedPort: _selectedPort,
+                              isArduinoConnected: _arduino.isConnected,
+                              connectedPort: _arduino.connectedPort,
+                              error: _arduinoError,
+                              onFind: _findArduinoPort,
+                              onSelected: (port) =>
+                                  setState(() => _selectedPort = port),
+                              onConnect: _connectArduino,
+                            );
+                            if (!wide) {
+                              return Column(
+                                children: [
+                                  events,
+                                  const SizedBox(height: 16),
+                                  connection,
+                                ],
+                              );
+                            }
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(flex: 3, child: events),
+                                const SizedBox(width: 16),
+                                Expanded(flex: 2, child: connection),
+                              ],
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        _EmergencyCard(),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Sidebar extends StatelessWidget {
+  const _Sidebar({
+    required this.isRunning,
+    required this.isStarting,
+    required this.onStart,
+  });
+
+  final bool isRunning;
+  final bool isStarting;
+  final VoidCallback onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: 220,
+      color: const Color(0xFF0B3C45),
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Row(
+                children: [
+                  Text(
+                    'B/H',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                    ),
+                  ),
+                  SizedBox(width: 10),
+                  Text(
+                    'BIONIC HAND\nCONTROL',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 36),
+              const _SideItem(
+                icon: Icons.hub_outlined,
+                label: 'Visão geral',
+                selected: true,
+              ),
+              const _SideItem(icon: Icons.usb_rounded, label: 'Dispositivos'),
+              const _SideItem(
+                icon: Icons.monitor_heart_outlined,
+                label: 'Sinal EMG',
+              ),
+              const _SideItem(
+                icon: Icons.history_rounded,
+                label: 'Registo de eventos',
+              ),
+              const _SideItem(
+                icon: Icons.settings_outlined,
+                label: 'Definições',
+              ),
+              const Spacer(),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: colors.primaryContainer,
+                  foregroundColor: colors.onPrimaryContainer,
+                ),
+                onPressed: isRunning || isStarting ? null : onStart,
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: Text(
+                  isStarting
+                      ? 'A iniciar'
+                      : isRunning
+                      ? 'Ponte ativa'
+                      : 'Iniciar ponte',
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Modo de segurança ativo',
+                style: Theme.of(context).textTheme.labelSmall
+                    ?.copyWith(color: Colors.white70),
+                textAlign: TextAlign.center,
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.isRunning, required this.port});
+
+  final bool isRunning;
+  final int? port;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final label = isRunning ? 'Ponte ativa · porta $port' : 'Ponte por iniciar';
+    return LayoutBuilder(
+      builder: (context, constraints) => Container(
+        height: 64,
+        color: const Color(0xFF0B3C45),
+        padding: const EdgeInsets.symmetric(horizontal: 28),
+        child: Row(
+          children: [
+            if (constraints.maxWidth >= 650)
+              Text(
+                'BRIDGE DESKTOP / v0.1.2',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            const Spacer(),
+            Icon(
+              Icons.circle,
+              color: isRunning ? const Color(0xFF7BE0B1) : colors.outline,
+              size: 10,
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium
+                    ?.copyWith(color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SideItem extends StatelessWidget {
+  const _SideItem({
+    required this.icon,
+    required this.label,
+    this.selected = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF17606B) : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: Colors.white),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 13),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RouteNode extends StatelessWidget {
+  const _RouteNode({
+    required this.icon,
+    required this.title,
+    required this.detail,
+    required this.active,
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: 155,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: active
+            ? colors.primaryContainer
+            : colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: active ? colors.primary : colors.outline),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: Theme.of(context).textTheme.labelLarge
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 2),
+                Text(detail, style: Theme.of(context).textTheme.labelSmall),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MetricCard extends StatelessWidget {
+  const _MetricCard({
+    required this.label,
+    required this.value,
+    required this.accent,
+  });
+
+  final String label;
+  final String value;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 170,
+      child: _SectionCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: Theme.of(context).textTheme.labelSmall),
+            const SizedBox(height: 8),
+            Text(
+              value,
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(color: accent, fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EventsCard extends StatelessWidget {
+  const _EventsCard({required this.events});
+
+  final List<_BridgeEvent> events;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Eventos em tempo real',
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+          for (final event in events.take(4))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 48,
+                    child: Text(
+                      event.time,
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      event.message,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                  Text(
+                    event.status,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: event.status == 'Erro'
+                          ? Theme.of(context).colorScheme.error
+                          : Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ConnectionCard extends StatelessWidget {
+  const _ConnectionCard({
+    required this.ports,
+    required this.selectedPort,
+    required this.isArduinoConnected,
+    required this.connectedPort,
+    required this.error,
+    required this.onFind,
+    required this.onSelected,
+    required this.onConnect,
+  });
+
+  final List<String> ports;
+  final String? selectedPort;
+  final bool isArduinoConnected;
+  final String? connectedPort;
+  final String? error;
+  final VoidCallback onFind;
+  final ValueChanged<String?> onSelected;
+  final VoidCallback onConnect;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Porta série',
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Arduino Uno · 9600 baud',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: onFind,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Procurar Arduino'),
+          ),
+          if (ports.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: selectedPort,
+              decoration: const InputDecoration(labelText: 'Porta USB'),
+              items: ports
+                  .map(
+                    (port) => DropdownMenuItem(value: port, child: Text(port)),
+                  )
+                  .toList(),
+              onChanged: onSelected,
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: isArduinoConnected ? null : onConnect,
+              child: Text(
+                isArduinoConnected ? 'Arduino ligado' : 'Ligar Arduino',
+              ),
+            ),
+          ],
+          if (isArduinoConnected) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Ligado a $connectedPort',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+          if (error != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              error!,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.error,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _EmergencyCard extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return _SectionCard(
+      child: Row(
+        children: [
+          const Icon(Icons.warning_amber_rounded, color: Color(0xFFB8323A)),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Paragem de emergência',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                SizedBox(height: 2),
+                Text(
+                  'Disponível quando o protocolo seguro do Arduino estiver ativo.',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFB8323A),
+              disabledBackgroundColor: const Color(0xFFB8323A)
+                  .withValues(alpha: 0.35),
+            ),
+            onPressed: null,
+            icon: const Icon(Icons.stop_rounded),
+            label: const Text('PARAGEM DE EMERGÊNCIA'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 0,
+      color: Theme.of(context).colorScheme.surfaceContainerLowest,
+      child: Padding(padding: const EdgeInsets.all(18), child: child),
+    );
+  }
+}
+
+class _BridgeEvent {
+  const _BridgeEvent(this.time, this.message, this.status);
+
+  final String time;
+  final String message;
+  final String status;
 }

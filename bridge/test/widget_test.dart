@@ -1,32 +1,30 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bridge/main.dart';
 
 void main() {
-  testWidgets('shows the local bridge ready to start', (tester) async {
+  testWidgets('shows the connection centre dashboard', (tester) async {
     await tester.pumpWidget(const BridgeApp());
 
-    expect(find.text('Bionic Hand Bridge'), findsOneWidget);
-    expect(find.text('Start bridge server'), findsOneWidget);
-    expect(find.text('Arduino USB'), findsOneWidget);
-    expect(find.text('Find Arduino port'), findsOneWidget);
+    expect(find.text('Centro de ligação'), findsOneWidget);
+    expect(find.text('Percurso dos comandos'), findsOneWidget);
+    expect(find.text('iPhone'), findsOneWidget);
+    expect(find.text('Computador'), findsOneWidget);
+    expect(find.text('Arduino Uno'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Eventos em tempo real'), 200);
+    expect(find.text('Eventos em tempo real'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('PARAGEM DE EMERGÊNCIA'), 200);
+    expect(find.text('PARAGEM DE EMERGÊNCIA'), findsOneWidget);
   });
 
-  testWidgets('shows the listening port after starting the server', (
+  testWidgets('shows the active bridge port after starting the server', (
     tester,
   ) async {
     await tester.pumpWidget(const BridgeApp(port: 0));
 
-    await tester.tap(find.text('Start bridge server'));
+    await tester.tap(find.text('Iniciar ponte'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Listening on port '), findsOneWidget);
+    expect(find.textContaining('Ponte ativa · porta '), findsOneWidget);
   });
 }
