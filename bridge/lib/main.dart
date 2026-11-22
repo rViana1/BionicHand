@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'arduino_serial_service.dart';
 import 'bridge_server.dart';
+import 'servo_command.dart';
 
 typedef NetworkAddressLoader = Future<List<String>> Function();
 
@@ -109,7 +110,7 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
   @override
   void initState() {
     super.initState();
-    _server = widget.server ?? BridgeServer();
+    _server = widget.server ?? BridgeServer(onDemoCommand: _sendDemoCommand);
     _networkAddresses = widget.networkAddresses ?? const [];
     _clientStatusSubscription =
         (widget.clientStatuses ?? _server.clientStatuses).listen(
@@ -137,6 +138,62 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
     });
   }
 
+  Future<bool> _sendDemoCommand(String action) async {
+    if (!_arduino.isConnected) {
+      if (mounted)
+        setState(
+          () => _events.insert(
+            0,
+            _BridgeEvent(
+              _timeNow(),
+              'Demo $action recusada: Arduino desligado',
+              'Erro',
+            ),
+          ),
+        );
+      return false;
+    }
+    final command = action == 'open'
+        ? ServoCommand(thumb: 0, index: 0, middle: 0, ring: 0, little: 0)
+        : ServoCommand(
+            thumb: 85,
+            index: 180,
+            middle: 180,
+            ring: 180,
+            little: 180,
+          );
+    try {
+      _arduino.send(command);
+      if (mounted)
+        setState(
+          () => _events.insert(
+            0,
+            _BridgeEvent(
+              _timeNow(),
+              action == 'open' ? 'Demo: abrir mão' : 'Demo: fechar mão',
+              'OK',
+            ),
+          ),
+        );
+      return true;
+    } catch (_) {
+      if (mounted)
+        setState(
+          () => _events.insert(
+            0,
+            _BridgeEvent(_timeNow(), 'Falha ao enviar demo', 'Erro'),
+          ),
+        );
+      return false;
+    }
+  }
+
+  String _timeNow() {
+    final now = DateTime.now();
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${two(now.hour)}:${two(now.minute)}:${two(now.second)}';
+  }
+
   Future<void> _startServer() async {
     setState(() => _isStarting = true);
     try {
@@ -145,7 +202,10 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
       setState(() {
         _isStarting = false;
         _isRunning = true;
-        _events.insert(0, _BridgeEvent('agora', 'Ponte local iniciada', 'OK'));
+        _events.insert(
+          0,
+          _BridgeEvent(_timeNow(), 'Ponte local iniciada', 'OK'),
+        );
       });
       unawaited(_refreshNetworkAddresses());
     } on SocketException catch (error) {
@@ -154,7 +214,7 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
         _isStarting = false;
         _events.insert(
           0,
-          _BridgeEvent('agora', 'Não foi possível iniciar a ponte', 'Erro'),
+          _BridgeEvent(_timeNow(), 'Não foi possível iniciar a ponte', 'Erro'),
         );
         _arduinoError = error.message;
       });
@@ -180,7 +240,7 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
         _events.insert(
           0,
           _BridgeEvent(
-            'agora',
+            _timeNow(),
             ports.isEmpty
                 ? 'Pesquisa USB sem resultados'
                 : 'Porta Arduino detetada',
@@ -193,7 +253,7 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
         _arduinoError = 'Não foi possível listar as portas: $error';
         _events.insert(
           0,
-          _BridgeEvent('agora', 'Erro ao procurar Arduino', 'Erro'),
+          _BridgeEvent(_timeNow(), 'Erro ao procurar Arduino', 'Erro'),
         );
       });
     }
@@ -208,7 +268,7 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
         _arduinoError = null;
         _events.insert(
           0,
-          _BridgeEvent('agora', 'Arduino ligado por USB', 'OK'),
+          _BridgeEvent(_timeNow(), 'Arduino ligado por USB', 'OK'),
         );
       });
     } catch (error) {
@@ -216,7 +276,7 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
         _arduinoError = 'Não foi possível ligar ao Arduino: $error';
         _events.insert(
           0,
-          _BridgeEvent('agora', 'Ligação ao Arduino falhou', 'Erro'),
+          _BridgeEvent(_timeNow(), 'Ligação ao Arduino falhou', 'Erro'),
         );
       });
     }

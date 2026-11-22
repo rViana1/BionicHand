@@ -16,9 +16,12 @@ class BridgeClientStatus {
   final DateTime? lastActivity;
 }
 
+typedef DemoCommandHandler = Future<bool> Function(String action);
+
 class BridgeServer {
-  BridgeServer({Duration? inactivityTimeout})
-    : _inactivityTimeout = inactivityTimeout ?? const Duration(seconds: 3);
+  BridgeServer({Duration? inactivityTimeout, DemoCommandHandler? onDemoCommand})
+    : _inactivityTimeout = inactivityTimeout ?? const Duration(seconds: 3),
+      _onDemoCommand = onDemoCommand;
 
   HttpServer? _server;
   final Duration _inactivityTimeout;
@@ -27,6 +30,7 @@ class BridgeServer {
   Timer? _inactivityTimer;
   WebSocket? _identifiedSocket;
   BridgeClientStatus? _currentClient;
+  final DemoCommandHandler? _onDemoCommand;
 
   int get port => _server!.port;
   Stream<BridgeClientStatus> get clientStatuses => _clientStatuses.stream;
@@ -66,7 +70,30 @@ class BridgeServer {
           _markActive(socket, deviceName!, remoteAddress);
         }
       }
+      if (message is String && deviceName != null) {
+        unawaited(_handleDemoCommand(socket, message));
+      }
     }, onDone: () => _markDisconnected(socket));
+  }
+
+  Future<void> _handleDemoCommand(WebSocket socket, String message) async {
+    try {
+      final data = jsonDecode(message);
+      final action = data is Map<String, dynamic> && data['type'] == 'demo'
+          ? data['action'] as String?
+          : null;
+      if (action != 'open' && action != 'close') return;
+      final accepted = await _onDemoCommand?.call(action!) ?? false;
+      socket.add(
+        jsonEncode({
+          'type': 'demo_ack',
+          'action': action,
+          'accepted': accepted,
+        }),
+      );
+    } on FormatException {
+      return;
+    }
   }
 
   String? _helloDeviceName(String message) {

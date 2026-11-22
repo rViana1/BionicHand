@@ -70,6 +70,12 @@ class _HandControlShellState extends State<HandControlShell> {
     connection.connect();
   }
 
+  Future<bool> _sendDemo(String action) async {
+    final connection = _connection;
+    if (connection == null) return false;
+    return connection.sendDemo(action);
+  }
+
   @override
   void dispose() {
     _connection?.dispose();
@@ -99,6 +105,7 @@ class _HandControlShellState extends State<HandControlShell> {
         controller: _addressController,
         state: _connectionState,
         onConnect: _connectBridge,
+        onDemo: _sendDemo,
       ),
     ];
     return Scaffold(
@@ -255,11 +262,13 @@ class _ConnectionSettingsPage extends StatelessWidget {
     required this.controller,
     required this.state,
     required this.onConnect,
+    required this.onDemo,
   });
 
   final TextEditingController controller;
   final BridgeConnectionState state;
   final VoidCallback onConnect;
+  final Future<bool> Function(String action) onDemo;
 
   @override
   Widget build(BuildContext context) {
@@ -316,9 +325,77 @@ class _ConnectionSettingsPage extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 20),
+        _SectionCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Demonstração',
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              const Text('Mantenha premido para enviar o movimento à mão.'),
+              const SizedBox(height: 16),
+              _DemoHoldButton(
+                label: 'Abrir mão',
+                icon: Icons.pan_tool_alt_outlined,
+                enabled: connected,
+                onCommand: () => onDemo('open'),
+              ),
+              const SizedBox(height: 12),
+              _DemoHoldButton(
+                label: 'Fechar mão',
+                icon: Icons.back_hand_outlined,
+                enabled: connected,
+                onCommand: () => onDemo('close'),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
+}
+
+class _DemoHoldButton extends StatelessWidget {
+  const _DemoHoldButton({
+    required this.label,
+    required this.icon,
+    required this.enabled,
+    required this.onCommand,
+  });
+  final String label;
+  final IconData icon;
+  final bool enabled;
+  final Future<bool> Function() onCommand;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onLongPress: enabled
+        ? () {
+            onCommand();
+          }
+        : null,
+    child: Opacity(
+      opacity: enabled ? 1 : .45,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.primaryContainer,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon),
+            const SizedBox(width: 10),
+            Text('$label · manter premido'),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _InfoPage extends StatelessWidget {

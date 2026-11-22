@@ -29,6 +29,7 @@ class BridgeConnection {
   Timer? _heartbeat;
   Timer? _acknowledgementTimer;
   var _isDisposed = false;
+  final Map<String, Completer<bool>> _demoResponses = {};
 
   Future<void> connect() async {
     await close();
@@ -65,8 +66,29 @@ class BridgeConnection {
           _socket?.add(jsonEncode({'type': 'ping'}));
         });
       }
+      if (data is Map<String, dynamic> && data['type'] == 'demo_ack') {
+        final action = data['action'] as String?;
+        final accepted = data['accepted'] == true;
+        _demoResponses.remove(action)?.complete(accepted);
+      }
     } on FormatException {
       return;
+    }
+  }
+
+  Future<bool> sendDemo(String action) async {
+    if (state.value != BridgeConnectionState.connected ||
+        (action != 'open' && action != 'close')) {
+      return false;
+    }
+    final response = Completer<bool>();
+    _demoResponses[action] = response;
+    _socket?.add(jsonEncode({'type': 'demo', 'action': action}));
+    try {
+      return await response.future.timeout(const Duration(seconds: 3));
+    } on TimeoutException {
+      _demoResponses.remove(action);
+      return false;
     }
   }
 
@@ -77,6 +99,10 @@ class BridgeConnection {
     _acknowledgementTimer = null;
     final socket = _socket;
     _socket = null;
+    for (final response in _demoResponses.values) {
+      response.complete(false);
+    }
+    _demoResponses.clear();
     if (socket != null) unawaited(socket.close());
     _setState(BridgeConnectionState.disconnected);
   }
