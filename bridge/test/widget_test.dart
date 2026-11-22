@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:bridge/bridge_server.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bridge/main.dart';
@@ -26,5 +29,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Ponte ativa · porta '), findsOneWidget);
+  });
+
+  testWidgets('shows an identified iPhone in the connection route', (
+    tester,
+  ) async {
+    final statuses = StreamController<BridgeClientStatus>();
+    addTearDown(statuses.close);
+    await tester.pumpWidget(BridgeApp(clientStatuses: statuses.stream));
+
+    statuses.add(
+      BridgeClientStatus(
+        isConnected: true,
+        deviceName: 'iPhone',
+        address: '127.0.0.1',
+        lastActivity: DateTime.now(),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.textContaining('Ligado · 127.0.0.1'), findsOneWidget);
   });
 }

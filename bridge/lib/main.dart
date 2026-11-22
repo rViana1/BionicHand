@@ -11,9 +11,16 @@ void main() {
 }
 
 class BridgeApp extends StatelessWidget {
-  const BridgeApp({super.key, this.port = 4040});
+  const BridgeApp({
+    super.key,
+    this.port = 4040,
+    this.server,
+    this.clientStatuses,
+  });
 
   final int port;
+  final BridgeServer? server;
+  final Stream<BridgeClientStatus>? clientStatuses;
 
   @override
   Widget build(BuildContext context) {
@@ -33,22 +40,33 @@ class BridgeApp extends StatelessWidget {
         ),
         useMaterial3: true,
       ),
-      home: BridgeHomePage(port: port),
+      home: BridgeHomePage(
+        port: port,
+        server: server,
+        clientStatuses: clientStatuses,
+      ),
     );
   }
 }
 
 class BridgeHomePage extends StatefulWidget {
-  const BridgeHomePage({super.key, required this.port});
+  const BridgeHomePage({
+    super.key,
+    required this.port,
+    this.server,
+    this.clientStatuses,
+  });
 
   final int port;
+  final BridgeServer? server;
+  final Stream<BridgeClientStatus>? clientStatuses;
 
   @override
   State<BridgeHomePage> createState() => _BridgeHomePageState();
 }
 
 class _BridgeHomePageState extends State<BridgeHomePage> {
-  final BridgeServer _server = BridgeServer();
+  late final BridgeServer _server;
   final ArduinoSerialService _arduino = ArduinoSerialService();
   final List<_BridgeEvent> _events = [
     const _BridgeEvent('—', 'Ponte preparada para iniciar', 'A aguardar'),
@@ -59,6 +77,38 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
   List<String> _ports = const [];
   String? _selectedPort;
   String? _arduinoError;
+  BridgeClientStatus? _iPhoneStatus;
+  StreamSubscription<BridgeClientStatus>? _clientStatusSubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _server = widget.server ?? BridgeServer();
+    _clientStatusSubscription =
+        (widget.clientStatuses ?? _server.clientStatuses).listen(
+          _onClientStatus,
+        );
+  }
+
+  void _onClientStatus(BridgeClientStatus status) {
+    if (!mounted) return;
+    final wasConnected = _iPhoneStatus?.isConnected ?? false;
+    setState(() {
+      _iPhoneStatus = status;
+      if (wasConnected != status.isConnected) {
+        _events.insert(
+          0,
+          _BridgeEvent(
+            'agora',
+            status.isConnected
+                ? '${status.deviceName} ligado (${status.address})'
+                : 'iPhone desligado',
+            status.isConnected ? 'OK' : 'Atenção',
+          ),
+        );
+      }
+    });
+  }
 
   Future<void> _startServer() async {
     setState(() => _isStarting = true);
@@ -139,6 +189,7 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
 
   @override
   void dispose() {
+    _clientStatusSubscription?.cancel();
     unawaited(_server.stop());
     _arduino.disconnect();
     super.dispose();
@@ -147,6 +198,7 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isIPhoneConnected = _iPhoneStatus?.isConnected ?? false;
     return Scaffold(
       body: Row(
         children: [
@@ -196,10 +248,12 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
                                   _RouteNode(
                                     icon: Icons.phone_iphone_rounded,
                                     title: 'iPhone',
-                                    detail: _isRunning
+                                    detail: isIPhoneConnected
+                                        ? 'Ligado · ${_iPhoneStatus!.address}'
+                                        : _isRunning
                                         ? 'A aguardar ligação'
                                         : 'Ponte indisponível',
-                                    active: _isRunning,
+                                    active: isIPhoneConnected,
                                   ),
                                   Icon(
                                     Icons.arrow_forward_rounded,
