@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'bridge_connection.dart';
+
 void main() {
   runApp(const MobileApp());
 }
@@ -49,11 +51,40 @@ class HandControlShell extends StatefulWidget {
 
 class _HandControlShellState extends State<HandControlShell> {
   var _currentIndex = 0;
+  final _addressController = TextEditingController();
+  BridgeConnection? _connection;
+  var _connectionState = BridgeConnectionState.disconnected;
+
+  void _connectBridge() {
+    final host = _addressController.text.trim();
+    if (host.isEmpty) return;
+    _connection?.dispose();
+    final connection = BridgeConnection(host: host, port: 4040);
+    connection.state.addListener(() {
+      if (mounted) setState(() => _connectionState = connection.state.value);
+    });
+    setState(() {
+      _connection = connection;
+      _connectionState = BridgeConnectionState.connecting;
+    });
+    connection.connect();
+  }
+
+  @override
+  void dispose() {
+    _connection?.dispose();
+    _addressController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final pages = [
-      _HomePage(openControl: () => setState(() => _currentIndex = 1)),
+      _HomePage(
+        connectionState: _connectionState,
+        openControl: () => setState(() => _currentIndex = 1),
+        configureConnection: () => setState(() => _currentIndex = 3),
+      ),
       const _InfoPage(
         title: 'Controlo em direto',
         message: 'O controlo individual dos cinco servos será ativado depois da confirmação segura do Arduino.',
@@ -64,10 +95,10 @@ class _HandControlShellState extends State<HandControlShell> {
         message: 'A leitura EMG e o diagnóstico das ligações serão apresentados aqui.',
         icon: Icons.monitor_heart_outlined,
       ),
-      const _InfoPage(
-        title: 'Mais',
-        message: 'Perfis, demonstração, câmara e definições estarão disponíveis nesta área.',
-        icon: Icons.grid_view_rounded,
+      _ConnectionSettingsPage(
+        controller: _addressController,
+        state: _connectionState,
+        onConnect: _connectBridge,
       ),
     ];
     return Scaffold(
@@ -103,13 +134,31 @@ class _HandControlShellState extends State<HandControlShell> {
 }
 
 class _HomePage extends StatelessWidget {
-  const _HomePage({required this.openControl});
+  const _HomePage({
+    required this.connectionState,
+    required this.openControl,
+    required this.configureConnection,
+  });
 
+  final BridgeConnectionState connectionState;
   final VoidCallback openControl;
+  final VoidCallback configureConnection;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final connected = connectionState == BridgeConnectionState.connected;
+    final connecting = connectionState == BridgeConnectionState.connecting;
+    final title = connected
+        ? 'Ligação confirmada'
+        : connecting
+        ? 'A ligar à ponte'
+        : 'Sem ligação';
+    final description = connected
+        ? 'Sessão pronta para controlo e demonstração.'
+        : connecting
+        ? 'A aguardar confirmação do Mac.'
+        : 'Configure o endereço da ponte no Mac para começar.';
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 116),
       children: [
@@ -120,19 +169,20 @@ class _HomePage extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          'Ligação confirmada',
+          title,
           style: Theme.of(context).textTheme.headlineMedium
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
         const SizedBox(height: 6),
-        Text(
-          'Sessão pronta para controlo e demonstração.',
-          style: Theme.of(context).textTheme.bodyMedium,
-        ),
+        Text(description, style: Theme.of(context).textTheme.bodyMedium),
         const SizedBox(height: 16),
-        const _StatusBadge(
-          label: 'Ligação confirmada · USB',
-          icon: Icons.check_circle_rounded,
+        _StatusBadge(
+          label: connected
+              ? 'Ligação confirmada · Rede local'
+              : connecting
+              ? 'A ligar à ponte'
+              : 'Sem ligação à ponte',
+          icon: connected ? Icons.check_circle_rounded : Icons.info_outline,
         ),
         const SizedBox(height: 16),
         _SectionCard(
@@ -141,7 +191,7 @@ class _HomePage extends StatelessWidget {
               Align(
                 alignment: Alignment.centerRight,
                 child: Text(
-                  'Ao vivo',
+                  connected ? 'Ao vivo' : 'Simulado',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: colors.primary,
                     fontWeight: FontWeight.bold,
@@ -165,27 +215,106 @@ class _HomePage extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Row(
-          children: const [
+          children: [
             Expanded(
-              child: _MetricCard(label: 'Bridge desktop', value: 'Ligado'),
+              child: _MetricCard(
+                label: 'Bridge desktop',
+                value: connected ? 'Ligado' : 'Desligado',
+              ),
             ),
-            SizedBox(width: 12),
+            const SizedBox(width: 12),
             Expanded(
-              child: _MetricCard(label: 'Arduino Uno · USB', value: 'Pronto'),
+              child: _MetricCard(
+                label: 'Arduino Uno · USB',
+                value: connected ? 'A verificar' : 'A aguardar',
+              ),
             ),
           ],
         ),
         const SizedBox(height: 20),
         FilledButton.icon(
-          onPressed: openControl,
-          icon: const Icon(Icons.tune_rounded),
-          label: const Text('Abrir controlo em direto'),
+          onPressed: connected ? openControl : configureConnection,
+          icon: Icon(connected ? Icons.tune_rounded : Icons.settings_ethernet),
+          label: Text(
+            connected ? 'Abrir controlo em direto' : 'Configurar ligação',
+          ),
         ),
         const SizedBox(height: 12),
         Text(
           'Confirme que a zona de movimento está livre antes de enviar comandos.',
           style: Theme.of(context).textTheme.bodySmall,
           textAlign: TextAlign.center,
+        ),
+      ],
+    );
+  }
+}
+
+class _ConnectionSettingsPage extends StatelessWidget {
+  const _ConnectionSettingsPage({
+    required this.controller,
+    required this.state,
+    required this.onConnect,
+  });
+
+  final TextEditingController controller;
+  final BridgeConnectionState state;
+  final VoidCallback onConnect;
+
+  @override
+  Widget build(BuildContext context) {
+    final connecting = state == BridgeConnectionState.connecting;
+    final connected = state == BridgeConnectionState.connected;
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Icon(
+          Icons.settings_ethernet_rounded,
+          size: 52,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Ligação à ponte',
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w700),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Introduza o endereço IP mostrado pelo Mac. Funciona por Wi-Fi ou USB tethering.',
+          style: Theme.of(context).textTheme.bodyMedium,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 28),
+        _SectionCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: controller,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(
+                  labelText: 'Endereço do Mac',
+                  hintText: 'Exemplo: 192.168.1.20',
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: connecting ? null : onConnect,
+                icon: Icon(
+                  connected ? Icons.check_circle_rounded : Icons.link_rounded,
+                ),
+                label: Text(
+                  connecting
+                      ? 'A ligar…'
+                      : connected
+                      ? 'Ligação ativa'
+                      : 'Ligar à ponte',
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );

@@ -1,0 +1,38 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile/bridge_connection.dart';
+
+void main() {
+  test('identifies the iPhone before sending periodic heartbeats', () async {
+    final received = <Map<String, dynamic>>[];
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.transform(WebSocketTransformer()).listen((socket) {
+      socket.listen((message) {
+        final decoded = jsonDecode(message as String) as Map<String, dynamic>;
+        received.add(decoded);
+        if (decoded['type'] == 'hello') {
+          socket.add(jsonEncode({'type': 'hello_ack', 'transport': 'network'}));
+        }
+      });
+    });
+
+    final connection = BridgeConnection(
+      host: '127.0.0.1',
+      port: server.port,
+      heartbeatInterval: const Duration(milliseconds: 20),
+    );
+    addTearDown(() async {
+      await connection.close();
+      await server.close(force: true);
+    });
+
+    await connection.connect();
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+
+    expect(connection.state.value, BridgeConnectionState.connected);
+    expect(received.first, {'type': 'hello', 'deviceName': 'iPhone'});
+    expect(received.any((message) => message['type'] == 'ping'), isTrue);
+  });
+}
