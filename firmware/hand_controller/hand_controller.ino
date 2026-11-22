@@ -33,6 +33,11 @@ void processarComando() {
   // Formato recebido do computador: polegar,indicador,medio,anelar,mindinho\n
   if (sscanf(comando, "%d,%d,%d,%d,%d", &polegar, &indicador, &medio, &anelar, &mindinho) == 5) {
     definirServos(polegar, indicador, medio, anelar, mindinho);
+    Serial.print("RECEBIDO: ");
+    Serial.println(comando);
+  } else {
+    Serial.print("COMANDO INVALIDO: ");
+    Serial.println(comando);
   }
 }
 

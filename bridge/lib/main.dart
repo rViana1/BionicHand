@@ -322,6 +322,7 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
                               _DevicesScreen(
                                 arduinoConnected: _arduino.isConnected,
                                 port: _arduino.connectedPort,
+                                events: _events,
                                 onFind: _findArduinoPort,
                                 onOpen: () => _sendDemoCommand('open'),
                                 onClose: () => _sendDemoCommand('close'),
@@ -638,12 +639,14 @@ class _DevicesScreen extends StatelessWidget {
   const _DevicesScreen({
     required this.arduinoConnected,
     required this.port,
+    required this.events,
     required this.onFind,
     required this.onOpen,
     required this.onClose,
   });
   final bool arduinoConnected;
   final String? port;
+  final List<_BridgeEvent> events;
   final VoidCallback onFind;
   final Future<bool> Function() onOpen;
   final Future<bool> Function() onClose;
@@ -674,6 +677,8 @@ class _DevicesScreen extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 16),
+      _EventsCard(events: events),
+      const SizedBox(height: 16),
       _SectionCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -685,7 +690,7 @@ class _DevicesScreen extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             const Text(
-              'Mantenha premido para mover a mão. Confirme que a zona está livre.',
+              'Confirme que a zona de movimento está livre antes de enviar.',
             ),
             const SizedBox(height: 16),
             Wrap(
@@ -721,7 +726,7 @@ class _BridgeHoldButton extends StatelessWidget {
   final Future<bool> Function() onCommand;
   @override
   Widget build(BuildContext context) => GestureDetector(
-    onLongPress: enabled
+    onTap: enabled
         ? () {
             onCommand();
           }
@@ -734,7 +739,7 @@ class _BridgeHoldButton extends StatelessWidget {
           color: Theme.of(context).colorScheme.primaryContainer,
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Text('$label · manter premido'),
+        child: Text(label),
       ),
     ),
   );

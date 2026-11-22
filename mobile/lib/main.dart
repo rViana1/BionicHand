@@ -336,7 +336,9 @@ class _ConnectionSettingsPage extends StatelessWidget {
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 6),
-              const Text('Mantenha premido para enviar o movimento à mão.'),
+              const Text(
+                'Use estes controlos apenas com a zona de movimento livre.',
+              ),
               const SizedBox(height: 16),
               _DemoHoldButton(
                 label: 'Abrir mão',
@@ -372,7 +374,7 @@ class _DemoHoldButton extends StatelessWidget {
   final Future<bool> Function() onCommand;
   @override
   Widget build(BuildContext context) => GestureDetector(
-    onLongPress: enabled
+    onTap: enabled
         ? () {
             onCommand();
           }
@@ -387,11 +389,7 @@ class _DemoHoldButton extends StatelessWidget {
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon),
-            const SizedBox(width: 10),
-            Text('$label · manter premido'),
-          ],
+          children: [Icon(icon), const SizedBox(width: 10), Text(label)],
         ),
       ),
     ),
