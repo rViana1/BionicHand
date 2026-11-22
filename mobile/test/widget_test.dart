@@ -22,6 +22,12 @@ void main() {
     expect(find.text('Controlo em direto'), findsOneWidget);
   });
 
+  testWidgets('uses a compact bottom navigation bar', (tester) async {
+    await tester.pumpWidget(const MobileApp());
+
+    expect(tester.getSize(find.byType(NavigationBar)).height, 64);
+  });
+
   testWidgets('opens the control area from the primary action', (tester) async {
     await tester.pumpWidget(const MobileApp());
 

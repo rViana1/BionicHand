@@ -17,6 +17,11 @@ class MobileApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: seed),
         scaffoldBackgroundColor: const Color(0xFFF4F7F7),
         useMaterial3: true,
+        navigationBarTheme: const NavigationBarThemeData(
+          height: 64,
+          iconTheme: WidgetStatePropertyAll(IconThemeData(size: 24)),
+          labelTextStyle: WidgetStatePropertyAll(TextStyle(fontSize: 12)),
+        ),
       ),
       darkTheme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
@@ -24,6 +29,11 @@ class MobileApp extends StatelessWidget {
           brightness: Brightness.dark,
         ),
         useMaterial3: true,
+        navigationBarTheme: const NavigationBarThemeData(
+          height: 64,
+          iconTheme: WidgetStatePropertyAll(IconThemeData(size: 24)),
+          labelTextStyle: WidgetStatePropertyAll(TextStyle(fontSize: 12)),
+        ),
       ),
       home: const HandControlShell(),
     );
