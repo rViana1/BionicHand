@@ -106,6 +106,7 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
   BridgeClientStatus? _iPhoneStatus;
   StreamSubscription<BridgeClientStatus>? _clientStatusSubscription;
   List<String> _networkAddresses = const [];
+  var _showDevices = false;
 
   @override
   void initState() {
@@ -301,6 +302,9 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
             isRunning: _isRunning,
             isStarting: _isStarting,
             onStart: _startServer,
+            showDevices: _showDevices,
+            onShowOverview: () => setState(() => _showDevices = false),
+            onShowDevices: () => setState(() => _showDevices = true),
           ),
           Expanded(
             child: SafeArea(
@@ -313,138 +317,158 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
                   Expanded(
                     child: ListView(
                       padding: const EdgeInsets.all(28),
-                      children: [
-                        Text(
-                          'Centro de ligação',
-                          style: Theme.of(context).textTheme.headlineMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'A ponte entre o iPhone, o computador e a mão biónica.',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 24),
-                        _SectionCard(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
+                      children: _showDevices
+                          ? [
+                              _DevicesScreen(
+                                arduinoConnected: _arduino.isConnected,
+                                port: _arduino.connectedPort,
+                                onFind: _findArduinoPort,
+                                onOpen: () => _sendDemoCommand('open'),
+                                onClose: () => _sendDemoCommand('close'),
+                              ),
+                            ]
+                          : [
                               Text(
-                                'Percurso dos comandos',
-                                style: Theme.of(context).textTheme.titleSmall
-                                    ?.copyWith(fontWeight: FontWeight.bold),
+                                'Centro de ligação',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .headlineMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'A ponte entre o iPhone, o computador e a mão biónica.',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                              const SizedBox(height: 24),
+                              _SectionCard(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Percurso dos comandos',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 16),
+                                    Wrap(
+                                      spacing: 12,
+                                      runSpacing: 12,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        _RouteNode(
+                                          icon: Icons.phone_iphone_rounded,
+                                          title: 'iPhone',
+                                          detail: isIPhoneConnected
+                                              ? 'Ligado · ${_iPhoneStatus!.address}'
+                                              : _isRunning
+                                              ? 'A aguardar ligação'
+                                              : 'Ponte indisponível',
+                                          active: isIPhoneConnected,
+                                        ),
+                                        Icon(
+                                          Icons.arrow_forward_rounded,
+                                          color: colors.primary,
+                                        ),
+                                        _RouteNode(
+                                          icon: Icons.desktop_mac_outlined,
+                                          title: 'Computador',
+                                          detail: _isRunning
+                                              ? 'Ponte ativa'
+                                              : 'Preparado',
+                                          active: _isRunning,
+                                        ),
+                                        Icon(
+                                          Icons.arrow_forward_rounded,
+                                          color: colors.primary,
+                                        ),
+                                        _RouteNode(
+                                          icon: Icons.memory_rounded,
+                                          title: 'Arduino Uno',
+                                          detail: _arduino.isConnected
+                                              ? 'USB ligado'
+                                              : 'Não ligado',
+                                          active: _arduino.isConnected,
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
                               const SizedBox(height: 16),
                               Wrap(
                                 spacing: 12,
                                 runSpacing: 12,
-                                crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
-                                  _RouteNode(
-                                    icon: Icons.phone_iphone_rounded,
-                                    title: 'iPhone',
-                                    detail: isIPhoneConnected
-                                        ? 'Ligado · ${_iPhoneStatus!.address}'
-                                        : _isRunning
-                                        ? 'A aguardar ligação'
-                                        : 'Ponte indisponível',
-                                    active: isIPhoneConnected,
+                                  _MetricCard(
+                                    label: 'Latência da ponte',
+                                    value: _isRunning ? '— ms' : 'A aguardar',
+                                    accent: colors.primary,
                                   ),
-                                  Icon(
-                                    Icons.arrow_forward_rounded,
-                                    color: colors.primary,
+                                  _MetricCard(
+                                    label: 'Comandos recebidos',
+                                    value: '0',
+                                    accent: colors.primary,
                                   ),
-                                  _RouteNode(
-                                    icon: Icons.desktop_mac_outlined,
-                                    title: 'Computador',
-                                    detail: _isRunning
-                                        ? 'Ponte ativa'
-                                        : 'Preparado',
-                                    active: _isRunning,
+                                  _MetricCard(
+                                    label: 'Servos disponíveis',
+                                    value: _arduino.isConnected
+                                        ? '5 / 5'
+                                        : '— / 5',
+                                    accent: colors.primary,
                                   ),
-                                  Icon(
-                                    Icons.arrow_forward_rounded,
-                                    color: colors.primary,
-                                  ),
-                                  _RouteNode(
-                                    icon: Icons.memory_rounded,
-                                    title: 'Arduino Uno',
-                                    detail: _arduino.isConnected
-                                        ? 'USB ligado'
-                                        : 'Não ligado',
-                                    active: _arduino.isConnected,
+                                  _MetricCard(
+                                    label: 'Sinal EMG',
+                                    value: 'A aguardar',
+                                    accent: colors.primary,
                                   ),
                                 ],
                               ),
+                              const SizedBox(height: 16),
+                              LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final wide = constraints.maxWidth >= 880;
+                                  final events = _EventsCard(events: _events);
+                                  final connection = _ConnectionCard(
+                                    ports: _ports,
+                                    selectedPort: _selectedPort,
+                                    isArduinoConnected: _arduino.isConnected,
+                                    connectedPort: _arduino.connectedPort,
+                                    error: _arduinoError,
+                                    networkAddresses: _networkAddresses,
+                                    onFind: _findArduinoPort,
+                                    onSelected: (port) =>
+                                        setState(() => _selectedPort = port),
+                                    onConnect: _connectArduino,
+                                  );
+                                  if (!wide) {
+                                    return Column(
+                                      children: [
+                                        events,
+                                        const SizedBox(height: 16),
+                                        connection,
+                                      ],
+                                    );
+                                  }
+                                  return Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(flex: 3, child: events),
+                                      const SizedBox(width: 16),
+                                      Expanded(flex: 2, child: connection),
+                                    ],
+                                  );
+                                },
+                              ),
+                              const SizedBox(height: 16),
+                              _EmergencyCard(),
                             ],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 12,
-                          children: [
-                            _MetricCard(
-                              label: 'Latência da ponte',
-                              value: _isRunning ? '— ms' : 'A aguardar',
-                              accent: colors.primary,
-                            ),
-                            _MetricCard(
-                              label: 'Comandos recebidos',
-                              value: '0',
-                              accent: colors.primary,
-                            ),
-                            _MetricCard(
-                              label: 'Servos disponíveis',
-                              value: _arduino.isConnected ? '5 / 5' : '— / 5',
-                              accent: colors.primary,
-                            ),
-                            _MetricCard(
-                              label: 'Sinal EMG',
-                              value: 'A aguardar',
-                              accent: colors.primary,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final wide = constraints.maxWidth >= 880;
-                            final events = _EventsCard(events: _events);
-                            final connection = _ConnectionCard(
-                              ports: _ports,
-                              selectedPort: _selectedPort,
-                              isArduinoConnected: _arduino.isConnected,
-                              connectedPort: _arduino.connectedPort,
-                              error: _arduinoError,
-                              networkAddresses: _networkAddresses,
-                              onFind: _findArduinoPort,
-                              onSelected: (port) =>
-                                  setState(() => _selectedPort = port),
-                              onConnect: _connectArduino,
-                            );
-                            if (!wide) {
-                              return Column(
-                                children: [
-                                  events,
-                                  const SizedBox(height: 16),
-                                  connection,
-                                ],
-                              );
-                            }
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(flex: 3, child: events),
-                                const SizedBox(width: 16),
-                                Expanded(flex: 2, child: connection),
-                              ],
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        _EmergencyCard(),
-                      ],
                     ),
                   ),
                 ],
@@ -462,11 +486,17 @@ class _Sidebar extends StatelessWidget {
     required this.isRunning,
     required this.isStarting,
     required this.onStart,
+    required this.showDevices,
+    required this.onShowOverview,
+    required this.onShowDevices,
   });
 
   final bool isRunning;
   final bool isStarting;
   final VoidCallback onStart;
+  final bool showDevices;
+  final VoidCallback onShowOverview;
+  final VoidCallback onShowDevices;
 
   @override
   Widget build(BuildContext context) {
@@ -502,12 +532,18 @@ class _Sidebar extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 36),
-              const _SideItem(
+              _SideItem(
                 icon: Icons.hub_outlined,
                 label: 'Visão geral',
-                selected: true,
+                selected: !showDevices,
+                onTap: onShowOverview,
               ),
-              const _SideItem(icon: Icons.usb_rounded, label: 'Dispositivos'),
+              _SideItem(
+                icon: Icons.usb_rounded,
+                label: 'Dispositivos',
+                selected: showDevices,
+                onTap: onShowDevices,
+              ),
               const _SideItem(
                 icon: Icons.monitor_heart_outlined,
                 label: 'Sinal EMG',
@@ -598,39 +634,151 @@ class _Header extends StatelessWidget {
   }
 }
 
+class _DevicesScreen extends StatelessWidget {
+  const _DevicesScreen({
+    required this.arduinoConnected,
+    required this.port,
+    required this.onFind,
+    required this.onOpen,
+    required this.onClose,
+  });
+  final bool arduinoConnected;
+  final String? port;
+  final VoidCallback onFind;
+  final Future<bool> Function() onOpen;
+  final Future<bool> Function() onClose;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        'Dispositivos',
+        style: Theme.of(context).textTheme.headlineMedium
+            ?.copyWith(fontWeight: FontWeight.w700),
+      ),
+      const SizedBox(height: 8),
+      _SectionCard(
+        child: Row(
+          children: [
+            Icon(Icons.memory_rounded),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                arduinoConnected
+                    ? 'Arduino Uno · USB ligado em $port'
+                    : 'Arduino Uno · não ligado',
+              ),
+            ),
+            OutlinedButton(onPressed: onFind, child: const Text('Procurar')),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      _SectionCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Demonstração',
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Mantenha premido para mover a mão. Confirme que a zona está livre.',
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 12,
+              children: [
+                _BridgeHoldButton(
+                  label: 'Abrir mão',
+                  enabled: arduinoConnected,
+                  onCommand: onOpen,
+                ),
+                _BridgeHoldButton(
+                  label: 'Fechar mão',
+                  enabled: arduinoConnected,
+                  onCommand: onClose,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+class _BridgeHoldButton extends StatelessWidget {
+  const _BridgeHoldButton({
+    required this.label,
+    required this.enabled,
+    required this.onCommand,
+  });
+  final String label;
+  final bool enabled;
+  final Future<bool> Function() onCommand;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onLongPress: enabled
+        ? () {
+            onCommand();
+          }
+        : null,
+    child: Opacity(
+      opacity: enabled ? 1 : .45,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.primaryContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text('$label · manter premido'),
+      ),
+    ),
+  );
+}
+
 class _SideItem extends StatelessWidget {
   const _SideItem({
     required this.icon,
     required this.label,
     this.selected = false,
+    this.onTap,
   });
 
   final IconData icon;
   final String label;
   final bool selected;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-        decoration: BoxDecoration(
-          color: selected ? const Color(0xFF17606B) : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: Colors.white),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                label,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFF17606B) : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: Colors.white),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  label,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
