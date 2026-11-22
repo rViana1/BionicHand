@@ -141,7 +141,7 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
 
   Future<bool> _sendDemoCommand(String action) async {
     if (!_arduino.isConnected) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _events.insert(
             0,
@@ -152,20 +152,21 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
             ),
           ),
         );
+      }
       return false;
     }
-    final command = action == 'open'
-        ? ServoCommand(thumb: 0, index: 0, middle: 0, ring: 0, little: 0)
-        : ServoCommand(
-            thumb: 85,
-            index: 180,
-            middle: 180,
-            ring: 180,
-            little: 180,
-          );
     try {
-      _arduino.send(command);
-      if (mounted)
+      if (action == 'open') {
+        _arduino.send(
+          ServoCommand(thumb: 0, index: 0, middle: 0, ring: 0, little: 0),
+        );
+      } else {
+        final closeSequence = ServoCommand.demonstrationCloseSequence();
+        _arduino.send(closeSequence.first);
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        _arduino.send(closeSequence.last);
+      }
+      if (mounted) {
         setState(
           () => _events.insert(
             0,
@@ -176,15 +177,17 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
             ),
           ),
         );
+      }
       return true;
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _events.insert(
             0,
             _BridgeEvent(_timeNow(), 'Falha ao enviar demo', 'Erro'),
           ),
         );
+      }
       return false;
     }
   }

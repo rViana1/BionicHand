@@ -35,4 +35,9 @@ class ServoCommand {
   final int little;
 
   String encode() => '$thumb,$index,$middle,$ring,$little\n';
+
+  static List<ServoCommand> demonstrationCloseSequence() => [
+    ServoCommand(thumb: 0, index: 180, middle: 180, ring: 180, little: 180),
+    ServoCommand(thumb: 85, index: 180, middle: 180, ring: 180, little: 180),
+  ];
 }

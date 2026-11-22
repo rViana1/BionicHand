@@ -24,4 +24,13 @@ void main() {
       throwsArgumentError,
     );
   });
+
+  test('splits the demonstration close into fingers then thumb', () {
+    final commands = ServoCommand.demonstrationCloseSequence();
+
+    expect(commands.map((command) => command.encode()), [
+      '0,180,180,180,180\n',
+      '85,180,180,180,180\n',
+    ]);
+  });
 }
