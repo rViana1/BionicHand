@@ -32,7 +32,9 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>This app connects to the Bionic Hand Bridge on the local wired network.</string>
+	<string>Comunicação com a ponte da mão biónica no Mac.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Mostrar a câmara durante as demonstrações da mão biónica.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

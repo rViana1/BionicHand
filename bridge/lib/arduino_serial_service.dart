@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -8,6 +9,10 @@ import 'servo_command.dart';
 class ArduinoSerialService {
   SerialPort? _port;
   String? _portName;
+  final _emgValues = StreamController<int>.broadcast();
+  Timer? _reader;
+  String _serialBuffer = '';
+  Stream<int> get emgValues => _emgValues.stream;
 
   List<String> get availableArduinoPorts =>
       filterArduinoPorts(SerialPort.getAvailablePorts());
@@ -43,6 +48,29 @@ class ArduinoSerialService {
       port.setConfig(const SerialPortConfig(baudRate: 9600));
       _port = port;
       _portName = portName;
+      _reader = Timer.periodic(const Duration(milliseconds: 20), (_) {
+        if (!port.isOpen()) return;
+        try {
+          _serialBuffer += utf8.decode(
+            port.read(128, timeout: -1),
+            allowMalformed: true,
+          );
+          final lines = _serialBuffer.split('\n');
+          _serialBuffer = lines.removeLast();
+          for (final line in lines) {
+            if (line.startsWith('EMG:')) {
+              final value = int.tryParse(line.substring(4).trim());
+              if (value != null && value >= 0 && value <= 1023) {
+                _emgValues.add(value);
+              }
+            }
+          }
+          if (_serialBuffer.length > 256) _serialBuffer = '';
+        } catch (error) {
+          _emgValues.addError(error);
+          disconnect();
+        }
+      });
     } catch (_) {
       if (port.isOpen()) {
         port.close();
@@ -65,6 +93,9 @@ class ArduinoSerialService {
   }
 
   void disconnect() {
+    _serialBuffer = '';
+    _reader?.cancel();
+    _reader = null;
     final port = _port;
     _port = null;
     _portName = null;

@@ -21,12 +21,13 @@ typedef DemoCommandHandler = Future<bool> Function(String action);
 class BridgeServer {
   BridgeServer({Duration? inactivityTimeout, DemoCommandHandler? onDemoCommand})
     : _inactivityTimeout = inactivityTimeout ?? const Duration(seconds: 3),
-      _onDemoCommand = onDemoCommand;
+      _onDemoCommand = onDemoCommand; // ignore: prefer_initializing_formals
 
   HttpServer? _server;
   final Duration _inactivityTimeout;
   final StreamController<BridgeClientStatus> _clientStatuses =
       StreamController.broadcast();
+  final StreamController<int> _emgValues = StreamController.broadcast();
   Timer? _inactivityTimer;
   WebSocket? _identifiedSocket;
   BridgeClientStatus? _currentClient;
@@ -34,6 +35,15 @@ class BridgeServer {
 
   int get port => _server!.port;
   Stream<BridgeClientStatus> get clientStatuses => _clientStatuses.stream;
+  Stream<int> get emgValues => _emgValues.stream;
+
+  void publishEmg(int value) {
+    _emgValues.add(value);
+    final socket = _identifiedSocket;
+    if (socket?.readyState == WebSocket.open) {
+      socket!.add(jsonEncode({'type': 'emg', 'value': value}));
+    }
+  }
 
   Future<void> start({
     required InternetAddress address,
@@ -153,5 +163,6 @@ class BridgeServer {
     _currentClient = null;
     await _server?.close(force: true);
     _server = null;
+    await _emgValues.close();
   }
 }

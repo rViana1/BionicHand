@@ -49,6 +49,13 @@ void setup() {
 }
 
 void loop() {
+  static unsigned long ultimaLeituraEmg = 0;
+  if (millis() - ultimaLeituraEmg >= 50) {
+    ultimaLeituraEmg = millis();
+    Serial.print("EMG:");
+    Serial.println(analogRead(A0));
+  }
+
   while (Serial.available()) {
     char c = Serial.read();
 

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'bridge_connection.dart';
+import 'emg_panel.dart';
+import 'camera_page.dart';
 
 void main() {
   runApp(const MobileApp());
@@ -60,6 +62,9 @@ class _HandControlShellState extends State<HandControlShell> {
     if (host.isEmpty) return;
     _connection?.dispose();
     final connection = BridgeConnection(host: host, port: 4040);
+    connection.emgSample.addListener(() {
+      if (mounted) setState(() {});
+    });
     connection.state.addListener(() {
       if (mounted) setState(() => _connectionState = connection.state.value);
     });
@@ -91,15 +96,23 @@ class _HandControlShellState extends State<HandControlShell> {
         openControl: () => setState(() => _currentIndex = 1),
         configureConnection: () => setState(() => _currentIndex = 3),
       ),
-      const _InfoPage(
-        title: 'Controlo em direto',
-        message: 'O controlo individual dos cinco servos será ativado depois da confirmação segura do Arduino.',
-        icon: Icons.tune_rounded,
+      _DemoControlPage(
+        connected: _connectionState == BridgeConnectionState.connected,
+        onDemo: _sendDemo,
       ),
-      const _InfoPage(
-        title: 'Monitorização',
-        message: 'A leitura EMG e o diagnóstico das ligações serão apresentados aqui.',
-        icon: Icons.monitor_heart_outlined,
+      ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          EmgPanel(value: _connection?.emg.value, onCommand: _sendDemo),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute<void>(builder: (_) => const CameraPage())),
+            icon: const Icon(Icons.camera_alt_outlined),
+            label: const Text('Abrir câmara'),
+          ),
+        ],
       ),
       _ConnectionSettingsPage(
         controller: _addressController,
@@ -396,44 +409,48 @@ class _DemoHoldButton extends StatelessWidget {
   );
 }
 
-class _InfoPage extends StatelessWidget {
-  const _InfoPage({
-    required this.title,
-    required this.message,
-    required this.icon,
-  });
-
-  final String title;
-  final String message;
-  final IconData icon;
+class _DemoControlPage extends StatelessWidget {
+  const _DemoControlPage({required this.connected, required this.onDemo});
+  final bool connected;
+  final Future<bool> Function(String) onDemo;
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(20),
+    children: [
+      Text(
+        'Controlo em direto',
+        style: Theme.of(context).textTheme.headlineSmall,
+      ),
+      const SizedBox(height: 16),
+      _SectionCard(
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 52, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 20),
-            Text(
-              title,
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(fontWeight: FontWeight.w700),
-              textAlign: TextAlign.center,
+            Text('Demonstração', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            const Text('Confirme que a zona de movimento está livre.'),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: connected ? () => onDemo('open') : null,
+              icon: const Icon(Icons.pan_tool_alt_outlined),
+              label: const Text('Abrir mão'),
             ),
-            const SizedBox(height: 12),
-            Text(
-              message,
-              style: Theme.of(context).textTheme.bodyLarge,
-              textAlign: TextAlign.center,
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: connected ? () => onDemo('close') : null,
+              icon: const Icon(Icons.back_hand_outlined),
+              label: const Text('Fechar mão'),
             ),
           ],
         ),
       ),
-    );
-  }
+      const SizedBox(height: 16),
+      const _SectionCard(
+        child: Text('Controlo individual dos servos: a implementar.'),
+      ),
+    ],
+  );
 }
 
 class _SectionCard extends StatelessWidget {

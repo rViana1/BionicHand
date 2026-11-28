@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'arduino_serial_service.dart';
 import 'bridge_server.dart';
 import 'servo_command.dart';
+import 'emg_panel.dart';
 
 typedef NetworkAddressLoader = Future<List<String>> Function();
 
@@ -107,6 +108,9 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
   StreamSubscription<BridgeClientStatus>? _clientStatusSubscription;
   List<String> _networkAddresses = const [];
   var _showDevices = false;
+  var _section = 'Visão geral';
+  int? _emgValue;
+  StreamSubscription<int>? _emgSubscription;
 
   @override
   void initState() {
@@ -117,6 +121,22 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
         (widget.clientStatuses ?? _server.clientStatuses).listen(
           _onClientStatus,
         );
+    _emgSubscription = _arduino.emgValues.listen(
+      _onEmgValue,
+      onError: (Object error) {
+        if (mounted) {
+          setState(() {
+            _emgValue = null;
+            _arduinoError = 'Ligação série interrompida: $error';
+          });
+        }
+      },
+    );
+  }
+
+  void _onEmgValue(int value) {
+    _server.publishEmg(value);
+    if (mounted) setState(() => _emgValue = value);
   }
 
   void _onClientStatus(BridgeClientStatus status) {
@@ -269,6 +289,7 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
     if (port == null) return;
     try {
       _arduino.connect(port);
+      _emgSubscription ??= _arduino.emgValues.listen(_onEmgValue);
       setState(() {
         _arduinoError = null;
         _events.insert(
@@ -290,6 +311,7 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
   @override
   void dispose() {
     _clientStatusSubscription?.cancel();
+    _emgSubscription?.cancel();
     unawaited(_server.stop());
     _arduino.disconnect();
     super.dispose();
@@ -309,6 +331,11 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
             showDevices: _showDevices,
             onShowOverview: () => setState(() => _showDevices = false),
             onShowDevices: () => setState(() => _showDevices = true),
+            section: _section,
+            onSection: (section) => setState(() {
+              _section = section;
+              _showDevices = section == 'Dispositivos';
+            }),
           ),
           Expanded(
             child: SafeArea(
@@ -332,6 +359,15 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
                                 onClose: () => _sendDemoCommand('close'),
                               ),
                             ]
+                          : _section == 'Sinal EMG'
+                          ? [
+                              EmgPanel(
+                                value: _emgValue,
+                                onCommand: _sendDemoCommand,
+                              ),
+                            ]
+                          : _section == 'Câmara'
+                          ? [_BridgeSensorScreen(title: 'Câmara', camera: true)]
                           : [
                               Text(
                                 'Centro de ligação',
@@ -468,6 +504,8 @@ class _Sidebar extends StatelessWidget {
     required this.showDevices,
     required this.onShowOverview,
     required this.onShowDevices,
+    required this.section,
+    required this.onSection,
   });
 
   final bool isRunning;
@@ -476,6 +514,8 @@ class _Sidebar extends StatelessWidget {
   final bool showDevices;
   final VoidCallback onShowOverview;
   final VoidCallback onShowDevices;
+  final String section;
+  final ValueChanged<String> onSection;
 
   @override
   Widget build(BuildContext context) {
@@ -515,21 +555,25 @@ class _Sidebar extends StatelessWidget {
                 icon: Icons.hub_outlined,
                 label: 'Visão geral',
                 selected: !showDevices,
-                onTap: onShowOverview,
+                onTap: () => onSection('Visão geral'),
               ),
               _SideItem(
                 icon: Icons.usb_rounded,
                 label: 'Dispositivos',
                 selected: showDevices,
-                onTap: onShowDevices,
+                onTap: () => onSection('Dispositivos'),
               ),
-              const _SideItem(
+              _SideItem(
                 icon: Icons.monitor_heart_outlined,
                 label: 'Sinal EMG',
+                selected: section == 'Sinal EMG',
+                onTap: () => onSection('Sinal EMG'),
               ),
-              const _SideItem(
-                icon: Icons.history_rounded,
-                label: 'Registo de eventos',
+              _SideItem(
+                icon: Icons.camera_alt_outlined,
+                label: 'Câmara',
+                selected: section == 'Câmara',
+                onTap: () => onSection('Câmara'),
               ),
               const _SideItem(
                 icon: Icons.settings_outlined,
@@ -719,6 +763,27 @@ class _BridgeHoldButton extends StatelessWidget {
         ),
         child: Text(label),
       ),
+    ),
+  );
+}
+
+class _BridgeSensorScreen extends StatelessWidget {
+  const _BridgeSensorScreen({required this.title, required this.camera});
+  final String title;
+  final bool camera;
+  @override
+  Widget build(BuildContext context) => _SectionCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: Theme.of(context).textTheme.headlineMedium),
+        const SizedBox(height: 20),
+        const Icon(Icons.camera_alt_outlined, size: 64),
+        const SizedBox(height: 16),
+        const Text(
+          'No iPhone, abra Monitor → Abrir câmara. A pré-visualização é local e não é transmitida ao Mac.',
+        ),
+      ],
     ),
   );
 }

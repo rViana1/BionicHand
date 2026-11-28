@@ -29,6 +29,9 @@ class BridgeConnection {
   Timer? _heartbeat;
   Timer? _acknowledgementTimer;
   var _isDisposed = false;
+  final emg = ValueNotifier<int?>(null);
+  final emgSample = ValueNotifier<int>(0);
+  Timer? _emgTimeout;
   final Map<String, Completer<bool>> _demoResponses = {};
 
   Future<void> connect() async {
@@ -57,6 +60,20 @@ class BridgeConnection {
     if (message is! String) return;
     try {
       final data = jsonDecode(message);
+      if (data is Map<String, dynamic> && data['type'] == 'emg') {
+        final value = data['value'];
+        if (value is int && value >= 0 && value <= 1023) {
+          emg.value = value;
+          emgSample.value++;
+          _emgTimeout?.cancel();
+          _emgTimeout = Timer(const Duration(seconds: 2), () {
+            if (!_isDisposed) {
+              emg.value = null;
+              emgSample.value++;
+            }
+          });
+        }
+      }
       if (data is Map<String, dynamic> && data['type'] == 'hello_ack') {
         _acknowledgementTimer?.cancel();
         _acknowledgementTimer = null;
@@ -81,6 +98,7 @@ class BridgeConnection {
         (action != 'open' && action != 'close')) {
       return false;
     }
+    if (_demoResponses.isNotEmpty) return false;
     final response = Completer<bool>();
     _demoResponses[action] = response;
     _socket?.add(jsonEncode({'type': 'demo', 'action': action}));
@@ -93,6 +111,8 @@ class BridgeConnection {
   }
 
   void _markDisconnected() {
+    _emgTimeout?.cancel();
+    emg.value = null;
     _heartbeat?.cancel();
     _heartbeat = null;
     _acknowledgementTimer?.cancel();
@@ -136,5 +156,8 @@ class BridgeConnection {
     if (messages != null) unawaited(messages.cancel());
     if (socket != null) unawaited(socket.close());
     state.dispose();
+    emg.dispose();
+    _emgTimeout?.cancel();
+    emgSample.dispose();
   }
 }
