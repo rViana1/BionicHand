@@ -106,9 +106,14 @@ class _HandControlShellState extends State<HandControlShell> {
           EmgPanel(value: _connection?.emg.value, onCommand: _sendDemo),
           const SizedBox(height: 16),
           FilledButton.icon(
-            onPressed: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute<void>(builder: (_) => const CameraPage())),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => CameraPage(
+                  onPose: (angles) async =>
+                      await _connection?.sendPose(angles) ?? false,
+                ),
+              ),
+            ),
             icon: const Icon(Icons.camera_alt_outlined),
             label: const Text('Abrir câmara'),
           ),

@@ -33,6 +33,24 @@ class BridgeConnection {
   final emgSample = ValueNotifier<int>(0);
   Timer? _emgTimeout;
   final Map<String, Completer<bool>> _demoResponses = {};
+  Completer<bool>? _poseResponse;
+
+  Future<bool> sendPose(List<int> angles) async {
+    if (state.value != BridgeConnectionState.connected ||
+        _poseResponse != null) {
+      return false;
+    }
+    final response = Completer<bool>();
+    _poseResponse = response;
+    _socket?.add(jsonEncode({'type': 'pose', 'angles': angles}));
+    try {
+      return await response.future.timeout(const Duration(seconds: 2));
+    } on TimeoutException {
+      return false;
+    } finally {
+      _poseResponse = null;
+    }
+  }
 
   Future<void> connect() async {
     await close();
@@ -60,6 +78,11 @@ class BridgeConnection {
     if (message is! String) return;
     try {
       final data = jsonDecode(message);
+      if (data is Map<String, dynamic> && data['type'] == 'pose_ack') {
+        if (_poseResponse?.isCompleted == false) {
+          _poseResponse!.complete(data['accepted'] == true);
+        }
+      }
       if (data is Map<String, dynamic> && data['type'] == 'emg') {
         final value = data['value'];
         if (value is int && value >= 0 && value <= 1023) {

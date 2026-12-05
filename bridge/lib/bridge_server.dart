@@ -19,6 +19,7 @@ class BridgeClientStatus {
 typedef DemoCommandHandler = Future<bool> Function(String action);
 
 class BridgeServer {
+  Future<bool> Function(List<int>)? onPose;
   BridgeServer({Duration? inactivityTimeout, DemoCommandHandler? onDemoCommand})
     : _inactivityTimeout = inactivityTimeout ?? const Duration(seconds: 3),
       _onDemoCommand = onDemoCommand; // ignore: prefer_initializing_formals
@@ -89,6 +90,20 @@ class BridgeServer {
   Future<void> _handleDemoCommand(WebSocket socket, String message) async {
     try {
       final data = jsonDecode(message);
+      if (data is Map<String, dynamic> && data['type'] == 'pose') {
+        final values = data['angles'];
+        var accepted = false;
+        if (values is List &&
+            values.length == 5 &&
+            values.every((v) => v is int && v >= 0 && v <= 180) &&
+            values.first <= 85) {
+          accepted = await onPose?.call(values.cast<int>()) ?? false;
+        }
+        if (socket.readyState == WebSocket.open) {
+          socket.add(jsonEncode({'type': 'pose_ack', 'accepted': accepted}));
+        }
+        return;
+      }
       final action = data is Map<String, dynamic> && data['type'] == 'demo'
           ? data['action'] as String?
           : null;

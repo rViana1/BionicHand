@@ -7,6 +7,7 @@ import 'arduino_serial_service.dart';
 import 'bridge_server.dart';
 import 'servo_command.dart';
 import 'emg_panel.dart';
+import 'camera_page.dart';
 
 typedef NetworkAddressLoader = Future<List<String>> Function();
 
@@ -116,6 +117,7 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
   void initState() {
     super.initState();
     _server = widget.server ?? BridgeServer(onDemoCommand: _sendDemoCommand);
+    _server.onPose = _sendPose;
     _networkAddresses = widget.networkAddresses ?? const [];
     _clientStatusSubscription =
         (widget.clientStatuses ?? _server.clientStatuses).listen(
@@ -137,6 +139,27 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
   void _onEmgValue(int value) {
     _server.publishEmg(value);
     if (mounted) setState(() => _emgValue = value);
+  }
+
+  Future<bool> _sendPose(List<int> values) async {
+    if (!_arduino.refreshConnection()) return false;
+    try {
+      _arduino.send(
+        ServoCommand(
+          thumb: values[0],
+          index: values[1],
+          middle: values[2],
+          ring: values[3],
+          little: values[4],
+        ),
+      );
+      return true;
+    } catch (error) {
+      if (mounted) {
+        setState(() => _arduinoError = 'Falha ao enviar posição: $error');
+      }
+      return false;
+    }
   }
 
   void _onClientStatus(BridgeClientStatus status) {
@@ -367,7 +390,12 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
                               ),
                             ]
                           : _section == 'Câmara'
-                          ? [_BridgeSensorScreen(title: 'Câmara', camera: true)]
+                          ? [
+                              SizedBox(
+                                height: 620,
+                                child: CameraPage(onPose: _sendPose),
+                              ),
+                            ]
                           : [
                               Text(
                                 'Centro de ligação',
@@ -763,27 +791,6 @@ class _BridgeHoldButton extends StatelessWidget {
         ),
         child: Text(label),
       ),
-    ),
-  );
-}
-
-class _BridgeSensorScreen extends StatelessWidget {
-  const _BridgeSensorScreen({required this.title, required this.camera});
-  final String title;
-  final bool camera;
-  @override
-  Widget build(BuildContext context) => _SectionCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 20),
-        const Icon(Icons.camera_alt_outlined, size: 64),
-        const SizedBox(height: 16),
-        const Text(
-          'No iPhone, abra Monitor → Abrir câmara. A pré-visualização é local e não é transmitida ao Mac.',
-        ),
-      ],
     ),
   );
 }
