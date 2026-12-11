@@ -16,3 +16,8 @@ macos/.symlinks/
 .idea/
 .vscode/
 .DS_Store
+
+# Local submission artifacts
+delivery/
+/Relatorio_*.pdf
+/Relatorio_*.docx
