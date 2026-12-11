@@ -117,6 +117,10 @@ class _EmgPanelState extends State<EmgPanel> {
   Widget build(BuildContext context) {
     final value = widget.value;
     return Card(
+      elevation: 0,
+      color: Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xFF1B3038)
+          : Colors.white,
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -136,6 +140,40 @@ class _EmgPanelState extends State<EmgPanel> {
             Text(
               'Calibração EMG',
               style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                Chip(
+                  avatar: Icon(
+                    _stage >= 2
+                        ? Icons.check_circle_outline
+                        : Icons.radio_button_unchecked,
+                    size: 18,
+                  ),
+                  label: const Text('1. Repouso'),
+                ),
+                Chip(
+                  avatar: Icon(
+                    _stage == 4
+                        ? Icons.check_circle_outline
+                        : Icons.monitor_heart_outlined,
+                    size: 18,
+                  ),
+                  label: const Text('2. Contração'),
+                ),
+                Chip(
+                  avatar: Icon(
+                    _stage == 4
+                        ? Icons.check_circle_outline
+                        : Icons.pending_outlined,
+                    size: 18,
+                  ),
+                  label: const Text('3. Validação'),
+                ),
+              ],
             ),
             const SizedBox(height: 8),
             Text(_message),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'bridge_connection.dart';
 import 'emg_panel.dart';
 import 'camera_page.dart';
+import 'screen_layouts.dart';
 
 void main() {
   runApp(const MobileApp());
@@ -81,6 +82,67 @@ class _HandControlShellState extends State<HandControlShell> {
     return connection.sendDemo(action);
   }
 
+  Widget _settings() => _ConnectionSettingsPage(
+    controller: _addressController,
+    state: _connectionState,
+    onConnect: _connectBridge,
+    onDemo: _sendDemo,
+    tools: [
+      const ScreenHeading('Mais', 'Ferramentas da sessão e preferências.'),
+      SurfacePanel(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.fact_check_outlined),
+            title: const Text('Diagnóstico'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _openLayout(
+              'Diagnóstico',
+              DiagnosticsLayout(
+                bridgeConnected:
+                    _connectionState == BridgeConnectionState.connected,
+                emg: _connection?.emg.value,
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.school_outlined),
+            title: const Text('Demonstração'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _openLayout(
+              'Demonstração',
+              DemonstrationLayout(
+                enabled: _connectionState == BridgeConnectionState.connected,
+                onDemo: _sendDemo,
+              ),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.person_outline),
+            title: const Text('Perfis e acessibilidade'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _openLayout('Perfis', const ProfilesLayout()),
+          ),
+        ],
+      ),
+    ],
+  );
+
+  void _openLayout(String title, Widget child) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text(title)),
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _connection?.dispose();
@@ -103,6 +165,10 @@ class _HandControlShellState extends State<HandControlShell> {
       ListView(
         padding: const EdgeInsets.all(20),
         children: [
+          const ScreenHeading(
+            'Monitorização',
+            'Sinal muscular, calibração e controlo por câmara.',
+          ),
           EmgPanel(value: _connection?.emg.value, onCommand: _sendDemo),
           const SizedBox(height: 16),
           FilledButton.icon(
@@ -119,12 +185,7 @@ class _HandControlShellState extends State<HandControlShell> {
           ),
         ],
       ),
-      _ConnectionSettingsPage(
-        controller: _addressController,
-        state: _connectionState,
-        onConnect: _connectBridge,
-        onDemo: _sendDemo,
-      ),
+      _settings(),
     ];
     return Scaffold(
       body: SafeArea(child: pages[_currentIndex]),
@@ -185,7 +246,7 @@ class _HomePage extends StatelessWidget {
         ? 'A aguardar confirmação do Mac.'
         : 'Configure o endereço da ponte no Mac para começar.';
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 116),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
       children: [
         Text(
           'BIONIC / HAND CONTROL',
@@ -210,13 +271,33 @@ class _HomePage extends StatelessWidget {
           icon: connected ? Icons.check_circle_rounded : Icons.info_outline,
         ),
         const SizedBox(height: 16),
+        if (!connected) ...[
+          const _SectionCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Vamos ligar a mão',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                SizedBox(height: 8),
+                Text(
+                  '1. Abra a bridge no Mac.\n2. Ligue o Arduino por USB.\n3. Ligue o iPhone à rede local do Mac.',
+                ),
+                SizedBox(height: 12),
+                DetailRow('Controlo físico', 'A aguardar ligação'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
         _SectionCard(
           child: Column(
             children: [
               Align(
                 alignment: Alignment.centerRight,
                 child: Text(
-                  connected ? 'Ao vivo' : 'Simulado',
+                  'Representação ilustrativa',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: colors.primary,
                     fontWeight: FontWeight.bold,
@@ -231,7 +312,7 @@ class _HomePage extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                '5 servos sincronizados · atualização há 1 s',
+                'Cinco dedos · sem retorno físico de posição',
                 style: Theme.of(context).textTheme.bodySmall,
                 textAlign: TextAlign.center,
               ),
@@ -281,12 +362,14 @@ class _ConnectionSettingsPage extends StatelessWidget {
     required this.state,
     required this.onConnect,
     required this.onDemo,
+    this.tools = const [],
   });
 
   final TextEditingController controller;
   final BridgeConnectionState state;
   final VoidCallback onConnect;
   final Future<bool> Function(String action) onDemo;
+  final List<Widget> tools;
 
   @override
   Widget build(BuildContext context) {
@@ -295,6 +378,7 @@ class _ConnectionSettingsPage extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
+        ...tools,
         Icon(
           Icons.settings_ethernet_rounded,
           size: 52,
@@ -428,6 +512,8 @@ class _DemoControlPage extends StatelessWidget {
         style: Theme.of(context).textTheme.headlineSmall,
       ),
       const SizedBox(height: 16),
+      const ManualLayout(),
+      const SizedBox(height: 24),
       _SectionCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -451,9 +537,6 @@ class _DemoControlPage extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 16),
-      const _SectionCard(
-        child: Text('Controlo individual dos servos: a implementar.'),
-      ),
     ],
   );
 }
@@ -467,7 +550,9 @@ class _SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       elevation: 0,
-      color: Theme.of(context).colorScheme.surfaceContainerLowest,
+      color: Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xFF1B3038)
+          : Colors.white,
       child: Padding(padding: const EdgeInsets.all(20), child: child),
     );
   }

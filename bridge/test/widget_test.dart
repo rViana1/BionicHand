@@ -1,11 +1,24 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
+
 import 'package:bridge/bridge_server.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:bridge/main.dart';
 
 void main() {
+  testWidgets('opens diagnostics and manual layout from the sidebar', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const BridgeApp());
+    await tester.tap(find.text('Controlo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Preparar e enviar'), findsOneWidget);
+    await tester.tap(find.text('Diagnóstico'));
+    await tester.pumpAndSettle();
+    expect(find.text('Servomotores'), findsOneWidget);
+  });
   testWidgets('shows the connection centre dashboard', (tester) async {
     await tester.pumpWidget(const BridgeApp());
 
@@ -16,10 +29,18 @@ void main() {
     expect(find.text('Arduino Uno'), findsOneWidget);
     expect(find.text('Rede local'), findsOneWidget);
     expect(find.text('USB · 9600 baud'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Eventos em tempo real'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Eventos em tempo real'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Eventos em tempo real'), findsOneWidget);
     expect(find.text('HORA'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('PARAGEM DE EMERGÊNCIA'), 200);
+    await tester.scrollUntilVisible(
+      find.text('PARAGEM DE EMERGÊNCIA'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('PARAGEM DE EMERGÊNCIA'), findsOneWidget);
   });
 
@@ -67,7 +88,11 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 10)),
     );
     await tester.pump();
-    await tester.scrollUntilVisible(find.text('Endereço do Mac'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Endereço do Mac'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
 
     expect(find.text('Endereço do Mac'), findsOneWidget);
     expect(find.text('192.168.1.20'), findsOneWidget);

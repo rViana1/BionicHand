@@ -8,6 +8,7 @@ import 'bridge_server.dart';
 import 'servo_command.dart';
 import 'emg_panel.dart';
 import 'camera_page.dart';
+import 'screen_layouts.dart';
 
 typedef NetworkAddressLoader = Future<List<String>> Function();
 
@@ -396,6 +397,39 @@ class _BridgeHomePageState extends State<BridgeHomePage> {
                                 child: CameraPage(onPose: _sendPose),
                               ),
                             ]
+                          : _section == 'Controlo'
+                          ? [
+                              const ScreenHeading(
+                                'Controlo em direto',
+                                'Ajuste e preparação da posição dos cinco dedos.',
+                              ),
+                              const ManualLayout(),
+                            ]
+                          : _section == 'Diagnóstico'
+                          ? [
+                              DiagnosticsLayout(
+                                bridgeConnected: _isRunning,
+                                arduinoConnected: _arduino.isConnected,
+                                emg: _emgValue,
+                              ),
+                            ]
+                          : _section == 'Demonstração'
+                          ? [
+                              DemonstrationLayout(
+                                enabled: _arduino.isConnected,
+                                onDemo: _sendDemoCommand,
+                              ),
+                            ]
+                          : _section == 'Definições'
+                          ? [const ProfilesLayout()]
+                          : _section == 'Registo de eventos'
+                          ? [
+                              const ScreenHeading(
+                                'Registo de eventos',
+                                'Acontecimentos da sessão.',
+                              ),
+                              _EventsCard(events: _events),
+                            ]
                           : [
                               Text(
                                 'Centro de ligação',
@@ -579,35 +613,56 @@ class _Sidebar extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 36),
-              _SideItem(
-                icon: Icons.hub_outlined,
-                label: 'Visão geral',
-                selected: !showDevices,
-                onTap: () => onSection('Visão geral'),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      _SideItem(
+                        icon: Icons.hub_outlined,
+                        label: 'Visão geral',
+                        selected: section == 'Visão geral',
+                        onTap: () => onSection('Visão geral'),
+                      ),
+                      _SideItem(
+                        icon: Icons.usb_rounded,
+                        label: 'Dispositivos',
+                        selected: showDevices,
+                        onTap: () => onSection('Dispositivos'),
+                      ),
+                      _SideItem(
+                        icon: Icons.monitor_heart_outlined,
+                        label: 'Sinal EMG',
+                        selected: section == 'Sinal EMG',
+                        onTap: () => onSection('Sinal EMG'),
+                      ),
+                      _SideItem(
+                        icon: Icons.camera_alt_outlined,
+                        label: 'Câmara',
+                        selected: section == 'Câmara',
+                        onTap: () => onSection('Câmara'),
+                      ),
+                      for (final item in [
+                        ('Controlo', Icons.tune),
+                        ('Diagnóstico', Icons.fact_check_outlined),
+                        ('Demonstração', Icons.school_outlined),
+                        ('Registo de eventos', Icons.history),
+                      ])
+                        _SideItem(
+                          icon: item.$2,
+                          label: item.$1,
+                          selected: section == item.$1,
+                          onTap: () => onSection(item.$1),
+                        ),
+                      _SideItem(
+                        icon: Icons.settings_outlined,
+                        label: 'Definições',
+                        selected: section == 'Definições',
+                        onTap: () => onSection('Definições'),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              _SideItem(
-                icon: Icons.usb_rounded,
-                label: 'Dispositivos',
-                selected: showDevices,
-                onTap: () => onSection('Dispositivos'),
-              ),
-              _SideItem(
-                icon: Icons.monitor_heart_outlined,
-                label: 'Sinal EMG',
-                selected: section == 'Sinal EMG',
-                onTap: () => onSection('Sinal EMG'),
-              ),
-              _SideItem(
-                icon: Icons.camera_alt_outlined,
-                label: 'Câmara',
-                selected: section == 'Câmara',
-                onTap: () => onSection('Câmara'),
-              ),
-              const _SideItem(
-                icon: Icons.settings_outlined,
-                label: 'Definições',
-              ),
-              const Spacer(),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor: colors.primaryContainer,

@@ -3,11 +3,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/main.dart';
 
 void main() {
+  testWidgets('exposes diagnostics and profiles from More', (tester) async {
+    await tester.pumpWidget(const MobileApp());
+    await tester.tap(find.text('Mais'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Diagnóstico'));
+    await tester.pumpAndSettle();
+    expect(find.text('Servomotores'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Perfis e acessibilidade'));
+    await tester.pumpAndSettle();
+    expect(find.text('Perfil da sessão'), findsOneWidget);
+  });
   testWidgets('shows the disconnected hand overview on launch', (tester) async {
     await tester.pumpWidget(const MobileApp());
 
     expect(find.text('Sem ligação'), findsOneWidget);
     expect(find.text('Mão aberta'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Configurar ligação'), 200);
     expect(find.text('Configurar ligação'), findsOneWidget);
   });
 
@@ -37,7 +51,7 @@ void main() {
       FilledButton,
       'Configurar ligação',
     );
-    await tester.drag(find.byType(ListView), const Offset(0, -160));
+    await tester.scrollUntilVisible(find.text('Configurar ligação'), 200);
     await tester.pumpAndSettle();
     await tester.tap(connectionButton);
     await tester.pumpAndSettle();
